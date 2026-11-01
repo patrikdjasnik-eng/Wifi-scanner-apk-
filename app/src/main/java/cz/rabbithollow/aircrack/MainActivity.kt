@@ -197,6 +197,26 @@ private fun WifiAnalyzerScreen(context: Context) {
             LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp)) {
                 item {
+                    ElevatedCard(
+                        colors = CardDefaults.elevatedCardColors(containerColor = Color(0xFF14251F))
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Text("LIVE RADIO INTELLIGENCE", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                            Text("Spektrum v dosahu.", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
+                            Text("Přehled okolních přístupových bodů, jejich zabezpečení, signálu a technických parametrů.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                AssistChip(onClick = { search = "" }, label = { Text("2,4 GHz") })
+                                AssistChip(onClick = { search = "" }, label = { Text("5 GHz") })
+                                AssistChip(onClick = { search = "" }, label = { Text("6 GHz") })
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Column { Text(networks.size.toString(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold); Text("záznamů", style = MaterialTheme.typography.labelSmall) }
+                                Column(horizontalAlignment = Alignment.End) { Text(lastScan, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold); Text("poslední aktualizace", style = MaterialTheme.typography.labelSmall) }
+                            }
+                        }
+                    }
+                }
+                item {
                     ElevatedCard {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
