@@ -81,22 +81,26 @@ object NetworkEnrichment {
         return byteArrayOf(32) + encoded + byteArrayOf(0)
     }
 
-    private fun parseNetbiosName(data: ByteArray, length: Int): String? = runCatching {
-        if (length < 60) return null
-        val buffer = ByteBuffer.wrap(data, 0, length).order(ByteOrder.BIG_ENDIAN)
-        buffer.position(56)
-        val count = buffer.get().toInt() and 0xff
-        if (count == 0 || count > 32) return null
-        repeat(count) {
-            if (buffer.remaining() < 18) return null
-            val raw = ByteArray(15)
-            buffer.get(raw)
-            val suffix = buffer.get().toInt() and 0xff
-            val flags = buffer.short.toInt() and 0xffff
-            val candidate = String(raw, Charsets.US_ASCII).trim()
-            val group = (flags and 0x8000) != 0
-            if (candidate.isNotBlank() && suffix == 0x00 && !group) return candidate
+    private fun parseNetbiosName(data: ByteArray, length: Int): String? {
+        return try {
+            if (length < 60) return null
+            val buffer = ByteBuffer.wrap(data, 0, length).order(ByteOrder.BIG_ENDIAN)
+            buffer.position(56)
+            val count = buffer.get().toInt() and 0xff
+            if (count == 0 || count > 32) return null
+            for (index in 0 until count) {
+                if (buffer.remaining() < 18) return null
+                val raw = ByteArray(15)
+                buffer.get(raw)
+                val suffix = buffer.get().toInt() and 0xff
+                val flags = buffer.short.toInt() and 0xffff
+                val candidate = String(raw, Charsets.US_ASCII).trim()
+                val group = (flags and 0x8000) != 0
+                if (candidate.isNotBlank() && suffix == 0x00 && !group) return candidate
+            }
+            null
+        } catch (_: Exception) {
+            null
         }
-        null
-    }.getOrNull()
+    }
 }
