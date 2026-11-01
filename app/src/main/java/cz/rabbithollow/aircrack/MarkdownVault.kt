@@ -151,7 +151,9 @@ object MarkdownVault {
                 appendLine("- **Typ/model:** ${identity.model}")
                 appendLine("- **Jistota klasifikace:** ${identity.confidence}")
                 appendLine("- **Metoda detekce:** ${device.method}")
+                appendLine("- **Doba skenu hosta:** ${device.latencyMs?.let { "$it ms" } ?: "nezjištěna"}")
                 appendLine("- **Otevřené TCP porty:** ${device.openPorts.joinToString().ifBlank { "nezjištěny" }}")
+                appendLine("- **Rozpoznané služby (podle portu):** ${device.serviceHints.joinToString().ifBlank { "žádné" }}")
                 appendLine("- **Indicie:** ${identity.evidence.joinToString(" ")}")
                 appendLine()
             }
