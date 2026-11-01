@@ -596,7 +596,7 @@ private fun LanDevicesScreen(context: Context, modifier: Modifier = Modifier) {
             ElevatedCard {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Objevování zařízení v síti", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text("Vícefázové discovery aktivní IPv4 podsítě: systémový test dostupnosti a souběžné TCP sondy běžných síťových služeb. Neodesílají se aplikační payloady.")
+                    Text("Vícefázové lokální discovery: systémová dostupnost, TCP služby, mDNS / Bonjour a SSDP / UPnP. Bez rootu a bez aplikačních payloadů.")
                     Text("Vlastní IP: " + (own.sorted().joinToString() .ifBlank { "nezjištěna" }), style = MaterialTheme.typography.bodySmall)
                     Text("Rozsah: " + subnet, style = MaterialTheme.typography.bodySmall)
                     Button(
@@ -656,9 +656,9 @@ private fun LanDevicesScreen(context: Context, modifier: Modifier = Modifier) {
                     HorizontalDivider()
                     Text("Výsledek identifikace", fontWeight = FontWeight.Bold)
                     Text("Klasifikace vychází pouze z hostname a otevřených portů. Výrobce ani model nelze z těchto indicií spolehlivě potvrdit.", style = MaterialTheme.typography.labelSmall)
-                    val mobileCount = devices.count { DeviceClassifier.classify(it.hostname, it.openPorts).category.contains("mobilní", true) || DeviceClassifier.classify(it.hostname, it.openPorts).category.contains("Android", true) }
+                    val mobileCount = devices.count { DeviceClassifier.classify(it.hostname ?: it.advertisedName, it.openPorts, it.serviceTypes).category.contains("mobilní", true) || DeviceClassifier.classify(it.hostname ?: it.advertisedName, it.openPorts, it.serviceTypes).category.contains("Android", true) }
                     Text("Možná mobilní zařízení: $mobileCount • Ostatní / neurčená: ${devices.size - mobileCount}", style = MaterialTheme.typography.bodySmall)
-                    Text("Zjištěné služby: ${devices.sumOf { it.openPorts.size }} otevřených TCP portů napříč nalezenými hosty.", style = MaterialTheme.typography.bodySmall)
+                    Text("Zjištěné služby: ${devices.sumOf { it.openPorts.size }} otevřených TCP portů • ${devices.sumOf { it.serviceTypes.size }} mDNS / UPnP identifikací.", style = MaterialTheme.typography.bodySmall)
                     Text("Ethical World Markdown Vault", fontWeight = FontWeight.Bold)
                     Text("Poslední report: " + lastReport, style = MaterialTheme.typography.bodySmall)
                     Text("Reporty se ukládají automaticky po každém dokončeném skenu do privátního úložiště aplikace.", style = MaterialTheme.typography.labelSmall)
@@ -676,18 +676,20 @@ private fun LanDevicesScreen(context: Context, modifier: Modifier = Modifier) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(device.hostname ?: "Síťové zařízení", fontWeight = FontWeight.SemiBold)
+                            Text(device.hostname ?: device.advertisedName ?: "Síťové zařízení", fontWeight = FontWeight.SemiBold)
                             Text(device.address, style = MaterialTheme.typography.bodyMedium)
                         }
                         Text("Dostupné", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                     }
-                    val identity = DeviceClassifier.classify(device.hostname, device.openPorts)
+                    val identity = DeviceClassifier.classify(device.hostname ?: device.advertisedName, device.openPorts, device.serviceTypes)
                     Text(identity.category, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text("Výrobce: " + identity.vendor + " • " + identity.confidence + " jistota", style = MaterialTheme.typography.bodySmall)
                     Text("Identifikace: " + identity.model, style = MaterialTheme.typography.bodySmall)
                     Text(identity.evidence.joinToString(" "), style = MaterialTheme.typography.labelSmall)
                     Text(device.method + (device.latencyMs?.let { " • ${it} ms celkem" } ?: ""), style = MaterialTheme.typography.labelSmall)
                     if (device.serviceHints.isNotEmpty()) Text("Rozpoznané služby: " + device.serviceHints.joinToString(" • "), style = MaterialTheme.typography.bodySmall)
+                    if (device.discoverySources.isNotEmpty()) Text("Zdroje identifikace: " + device.discoverySources.joinToString(" • "), style = MaterialTheme.typography.labelSmall)
+                    if (device.advertisedName != null && device.hostname != null) Text("Inzerovaný název: " + device.advertisedName, style = MaterialTheme.typography.labelSmall)
                     Text(
                         if (device.openPorts.isEmpty()) "Zjištěné TCP porty: žádné"
                         else "Otevřené TCP porty: " + device.openPorts.joinToString(),
