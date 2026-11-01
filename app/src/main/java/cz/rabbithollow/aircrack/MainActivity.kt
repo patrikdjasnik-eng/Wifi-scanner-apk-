@@ -648,10 +648,11 @@ private fun LanDevicesScreen(context: Context, modifier: Modifier = Modifier) {
                                             "Dokončeno. Odpovědělo ${devices.size} zařízení z ${result.checkedHosts} testovaných adres. Report byl uložen."
                                         }
                                     }
-                                    if (changes != null && (changes.firstSeen.isNotEmpty() || changes.returned.isNotEmpty())) {
+                                    if (changes != null && (changes.firstSeen.isNotEmpty() || changes.returned.isNotEmpty() || changes.currentlyMissing.isNotEmpty())) {
                                         val labels = buildList {
                                             if (changes.firstSeen.isNotEmpty()) add("nová: ${changes.firstSeen.joinToString()}")
-                                            if (changes.returned.isNotEmpty()) add("znovu dostupná: ${changes.returned.joinToString()}")
+                                            if (changes.returned.isNotEmpty()) add("znovu pozorovaná: ${changes.returned.joinToString()}")
+                                            if (changes.currentlyMissing.isNotEmpty()) add("nepozorovaná ve dvou skenech: ${changes.currentlyMissing.joinToString()}")
                                         }
                                         status += " Změny v síti — " + labels.joinToString("; ") + "."
                                     }
@@ -672,7 +673,7 @@ private fun LanDevicesScreen(context: Context, modifier: Modifier = Modifier) {
                     HorizontalDivider()
                     Text("Výsledek identifikace", fontWeight = FontWeight.Bold)
                     Text("Klasifikace vychází z hostname, TCP portů a oznámených mDNS/UPnP služeb. Jde o indicie, nikoli garantovaný model nebo výrobce.", style = MaterialTheme.typography.labelSmall)
-                    val mobileCount = devices.count { DeviceClassifier.classify(it.hostname ?: it.advertisedName, it.openPorts, it.serviceTypes).category.contains("mobilní", true) || DeviceClassifier.classify(it.hostname ?: it.advertisedName, it.openPorts, it.serviceTypes).category.contains("Android", true) }
+                    val mobileCount = devices.count { DeviceClassifier.classify(it.hostname ?: it.reverseHostname ?: it.netbiosName ?: it.advertisedName, it.openPorts, it.serviceTypes).category.contains("mobilní", true) || DeviceClassifier.classify(it.hostname ?: it.reverseHostname ?: it.netbiosName ?: it.advertisedName, it.openPorts, it.serviceTypes).category.contains("Android", true) }
                     Text("Možná mobilní zařízení: $mobileCount • Ostatní / neurčená: ${devices.size - mobileCount}", style = MaterialTheme.typography.bodySmall)
                     Text("Zjištěné služby: ${devices.sumOf { it.openPorts.size }} otevřených TCP portů • ${devices.sumOf { it.serviceTypes.size }} mDNS / UPnP identifikací.", style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -695,6 +696,24 @@ private fun LanDevicesScreen(context: Context, modifier: Modifier = Modifier) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Odpovídající zařízení", fontWeight = FontWeight.Bold)
                 Text(visibleDevices.size.toString() + " / " + devices.size)
+            }
+        }
+        item {
+            val grouped = devices.groupBy {
+                DeviceClassifier.classify(it.hostname ?: it.reverseHostname ?: it.netbiosName ?: it.advertisedName, it.openPorts, it.serviceTypes).category
+            }.toSortedMap()
+            ElevatedCard {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("Logická topologie segmentu", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                    Text(subnet + "  →  " + devices.size + " pozorovaných hostů", style = MaterialTheme.typography.bodySmall)
+                    grouped.forEach { (category, members) ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("• " + category, style = MaterialTheme.typography.bodySmall)
+                            Text(members.size.toString(), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    Text("Jde o logické seskupení podle indicií, nikoli o fyzickou topologii routeru nebo kabeláže.", style = MaterialTheme.typography.labelSmall)
+                }
             }
         }
         item {
@@ -722,7 +741,7 @@ private fun LanDevicesScreen(context: Context, modifier: Modifier = Modifier) {
                             inventoryRefresh++
                         }) { Text(if (favorite) "★" else "☆") }
                     }
-                    val identity = DeviceClassifier.classify(device.hostname ?: device.advertisedName, device.openPorts, device.serviceTypes)
+                    val identity = DeviceClassifier.classify(device.hostname ?: device.reverseHostname ?: device.netbiosName ?: device.advertisedName, device.openPorts, device.serviceTypes)
                     Text(identity.category, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text("Výrobce: " + identity.vendor + " • " + identity.confidence + " jistota", style = MaterialTheme.typography.bodySmall)
                     Text("Identifikace: " + identity.model, style = MaterialTheme.typography.bodySmall)
