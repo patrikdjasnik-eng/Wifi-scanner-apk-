@@ -14,6 +14,7 @@ import android.location.LocationManager
 import android.os.Build
 import android.os.SystemClock
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -27,6 +28,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -38,7 +41,28 @@ import kotlin.math.pow
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { MaterialTheme(colorScheme = darkColorScheme()) { WifiAnalyzerScreen(this) } }
+        setContent {
+            MaterialTheme(
+                colorScheme = darkColorScheme(
+                    primary = Color(0xFF8CF0B5),
+                    onPrimary = Color(0xFF062316),
+                    secondary = Color(0xFF78D7E8),
+                    background = Color(0xFF080D12),
+                    surface = Color(0xFF111A22),
+                    surfaceVariant = Color(0xFF1B2833),
+                    onSurface = Color(0xFFE6F0F2),
+                    onSurfaceVariant = Color(0xFFA5B6BC),
+                    outline = Color(0xFF344650)
+                ),
+                shapes = Shapes(
+                    extraSmall = RoundedCornerShape(8.dp),
+                    small = RoundedCornerShape(12.dp),
+                    medium = RoundedCornerShape(18.dp),
+                    large = RoundedCornerShape(22.dp),
+                    extraLarge = RoundedCornerShape(28.dp)
+                )
+            ) { WifiAnalyzerScreen(this) }
+        }
     }
 }
 
@@ -98,6 +122,15 @@ private fun WifiAnalyzerScreen(context: Context) {
                         else -> "Neuvedeno"
                     }, ((now - r.timestamp / 1000L).coerceAtLeast(0L) / 1000L))
             }.sortedByDescending { it.rssi }
+            if (resultsUpdated && networks.isNotEmpty()) {
+                runCatching {
+                    MarkdownVault.saveWifiScan(
+                        context,
+                        networks.map { n -> MarkdownVault.WifiReportEntry(n.ssid, n.bssid, n.frequency, n.rssi, n.capabilities, n.channelWidth, n.ageSeconds) },
+                        confirmedFresh = true
+                    )
+                }.onFailure { message = "Sken proběhl, ale report se nepodařilo uložit: ${it.message}" }
+            }
             message = when {
                 networks.isEmpty() -> "Android nevrátil žádné sítě. Ověř Wi-Fi, zapnutí polohových služeb a podporu telefonu."
                 resultsUpdated -> "Android oznámil nové výsledky. Nalezeno " + networks.size + " sítí."
@@ -150,7 +183,7 @@ private fun WifiAnalyzerScreen(context: Context) {
     val visible = networks.filter { search.isBlank() || it.ssid.contains(search, true) || it.bssid.contains(search, true) }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Column { Text("NETWORK SECURITY TOOLKIT", fontWeight = FontWeight.Bold); Text("Wi-Fi analyzátor", style = MaterialTheme.typography.labelSmall) } }) },
+        topBar = { TopAppBar(title = { Column { Text("NETWORK SECURITY TOOLKIT", fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp); Text("NETWORK INTELLIGENCE  /  ANDROID", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary) } }) },
         bottomBar = {
             NavigationBar {
                 NavigationBarItem(selectedTab == 0, { selectedTab = 0 }, icon = { Text("⌁") }, label = { Text("Wi-Fi okolí") })
@@ -199,7 +232,7 @@ private fun WifiAnalyzerScreen(context: Context) {
                 item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("Nalezené sítě", fontWeight = FontWeight.Bold); Text(visible.size.toString() + " / " + networks.size)
                 } }
-                items(visible, key = { it.bssid + it.frequency }) { WifiCard(it) }
+                items(visible, key = { it.bssid + it.frequency }) { WifiCard(it, context) }
                 if (visible.isEmpty()) item { Text("Žádné výsledky. Stiskni tlačítko skenování a povol oprávnění Androidu.") }
                 item { Text("Android omezuje četnost skenů. Skryté sítě nebo kanály nepodporované telefonem se nemusí zobrazit.", style = MaterialTheme.typography.bodySmall) }
             }
@@ -210,7 +243,7 @@ private fun WifiAnalyzerScreen(context: Context) {
 }
 
 @Composable
-private fun WifiCard(n: WifiNetwork) {
+private fun WifiCard(n: WifiNetwork, context: Context) {
     ElevatedCard {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -229,8 +262,21 @@ private fun WifiCard(n: WifiNetwork) {
                 Column { Text("Modelový odhad vzdálenosti", style = MaterialTheme.typography.labelSmall); Text(n.estimatedMeters, fontWeight = FontWeight.Bold) }
                 Column(horizontalAlignment = Alignment.End) { Text("Kanál / šířka", style = MaterialTheme.typography.labelSmall); Text(frequencyChannel(n.frequency) + " / " + n.channelWidth) }
             }
-            Text("Zabezpečení: " + security(n.capabilities), style = MaterialTheme.typography.bodySmall)
-            Text(n.frequency.toString() + " MHz • stáří výsledku: " + n.ageSeconds + " s", style = MaterialTheme.typography.labelSmall)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(security(n.capabilities), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
+                Text(n.frequency.toString() + " MHz", style = MaterialTheme.typography.labelSmall)
+            }
+            Text("BSSID  ${n.bssid}", style = MaterialTheme.typography.labelSmall)
+            Text("Stáří výsledku: ${n.ageSeconds} s", style = MaterialTheme.typography.labelSmall)
+            Button(
+                onClick = {
+                    runCatching {
+                        context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Připojit přes Android  →") }
+            Text("Android otevře systémové připojení. Zde můžeš vybrat síť a zadat její heslo, pokud k němu máš oprávnění.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
