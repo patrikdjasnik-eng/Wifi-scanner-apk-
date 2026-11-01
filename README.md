@@ -12,7 +12,7 @@
 2. Zapni Wi-Fi v telefonu.
 3. Otevři kartu **Wi-Fi okolí**.
 4. Stiskni **Skenovat okolní Wi-Fi**.
-5. Povol systémová oprávnění. Android obvykle vyžaduje oprávnění polohy pro seznam okolních sítí; novější verze mohou požadovat také zařízení v okolí.
+5. Povol systémová oprávnění. Android obvykle vyžaduje oprávnění polohy pro seznam okolních sítí; pro tento sken aplikace žádá oprávnění přesné polohy.
 6. Počkej na výsledky. Android omezuje četnost skenů, proto při odmítnutí počkej a opakuj později.
 
 ## Jak číst výsledky
@@ -29,7 +29,7 @@ Výpočet je pouze orientační: referenční úroveň −40 dBm ve vzdálenosti
 Zobrazuje se bezpečnostní schopnost oznámená přístupovým bodem. WPA3 je preferované, WPA2 běžné, WEP zastaralé a otevřená síť neposkytuje Wi-Fi šifrování. Aplikace neověřuje sílu hesla ani zranitelnost routeru.
 
 ## Omezení Androidu
-Android omezuje četnost skenování kvůli baterii a soukromí. Výsledky mohou být zastaralé, skryté SSID se mohou zobrazit bez názvu a dostupná pásma závisejí na telefonu a regionálních pravidlech. Běžná aplikace bez rootu nemá univerzální monitor mode ani neomezený raw packet capture; aplikace proto netvrdí, že je plnohodnotným Wiresharkem nebo Aircrack-ng.
+Android omezuje četnost skenování kvůli baterii a soukromí. Výsledky mohou být zastaralé; aplikace proto zobrazuje stáří jednotlivých záznamů a rozlišuje potvrzený nový sken od výsledků z mezipaměti. Skryté SSID se mohou zobrazit bez názvu a dostupná pásma závisejí na telefonu a regionálních pravidlech. Běžná aplikace bez rootu nemá univerzální monitor mode ani neomezený raw packet capture; aplikace proto netvrdí, že je plnohodnotným Wiresharkem nebo Aircrack-ng.
 
 ## Bezpečnost
 Používej diagnostiku pouze ve vlastní síti nebo se souhlasem jejího provozovatele.
