@@ -14,6 +14,7 @@ import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.net.ConnectException
 
 data class DiscoveredDevice(
     val address: String,
@@ -24,7 +25,8 @@ data class DiscoveredDevice(
     val latencyMs: Long? = null,
     val serviceTypes: List<String> = emptyList(),
     val discoverySources: List<String> = emptyList(),
-    val advertisedName: String? = null
+    val advertisedName: String? = null,
+    val tcpRejected: Boolean = false
 )
 
 data class LanScanResult(
@@ -158,24 +160,32 @@ object LanDiscovery {
         val reachability = async(Dispatchers.IO) {
             runCatching { InetAddress.getByName(address).isReachable(700) }.getOrDefault(false)
         }
-        val openPorts = portsToCheck.map { port ->
+        val portResults = portsToCheck.map { port ->
             async(Dispatchers.IO) {
                 portSemaphore.withPermit {
-                    runCatching {
+                    try {
                         Socket().use { socket ->
                             socket.connect(InetSocketAddress(address, port), CONNECT_TIMEOUT_MS)
-                            port
                         }
-                    }.getOrNull()
+                        port to false
+                    } catch (_: ConnectException) {
+                        // Aktivní TCP RST/odmítnutí je také známka, že cesta k hostu odpovídá.
+                        null to true
+                    } catch (_: Exception) {
+                        null to false
+                    }
                 }
             }
-        }.awaitAll().filterNotNull().distinct().sorted()
+        }.awaitAll()
+        val openPorts = portResults.mapNotNull { it.first }.distinct().sorted()
+        val tcpRejected = portResults.any { it.second }
         val reachable = reachability.await()
-        if (!reachable && openPorts.isEmpty()) return@coroutineScope null
+        if (!reachable && openPorts.isEmpty() && !tcpRejected) return@coroutineScope null
 
         val methods = buildList {
             if (reachable) add("Systémový test dostupnosti")
             if (openPorts.isNotEmpty()) add("TCP connect")
+            if (tcpRejected) add("TCP aktivní odmítnutí")
         }
         val elapsed = ((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(0L)
         DiscoveredDevice(
@@ -184,7 +194,8 @@ object LanDiscovery {
             method = methods.joinToString(" + "),
             openPorts = openPorts,
             serviceHints = openPorts.mapNotNull(serviceNames::get),
-            latencyMs = elapsed
+            latencyMs = elapsed,
+            tcpRejected = tcpRejected
         )
     }
 
