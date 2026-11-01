@@ -392,12 +392,17 @@ private fun LanDevicesScreen(context: Context, modifier: Modifier = Modifier) {
                                     devices = result.devices
                                     own = result.ownAddresses
                                     subnet = result.subnet
-                                    val report = MarkdownVault.saveScan(context, result)
-                                    lastReport = report.relativePath
-                                    status = if (devices.isEmpty()) {
-                                        "Sken dokončen. Žádné zařízení neodpovědělo; report byl uložen do Markdown Vaultu."
+                                    if (context.getSharedPreferences("privacy", Context.MODE_PRIVATE).getBoolean("stealth_mode", true)) {
+                                        lastReport = null
+                                        status = "Sken dokončen. Privacy Mode je aktivní; report nebyl uložen."
                                     } else {
-                                        "Dokončeno. Odpovědělo ${devices.size} zařízení z ${result.checkedHosts} testovaných adres. Report byl uložen."
+                                        val report = MarkdownVault.saveScan(context, result)
+                                        lastReport = report.relativePath
+                                        status = if (devices.isEmpty()) {
+                                            "Sken dokončen. Žádné zařízení neodpovědělo; report byl uložen do Markdown Vaultu."
+                                        } else {
+                                            "Dokončeno. Odpovědělo ${devices.size} zařízení z ${result.checkedHosts} testovaných adres. Report byl uložen."
+                                        }
                                     }
                                 } catch (e: Exception) {
                                     status = e.message ?: "Sken se nepodařilo dokončit."
@@ -595,11 +600,15 @@ private fun startBluetoothScan(
         delay(10000)
         BluetoothDiscovery.stop(context, cb)
         onCallback(null)
-        val saved = runCatching { MarkdownVault.saveBluetoothScan(context, found.values.toList()) }
+        val privacyMode = context.getSharedPreferences("privacy", Context.MODE_PRIVATE).getBoolean("stealth_mode", true)
+        val saved = if (privacyMode) null else runCatching { MarkdownVault.saveBluetoothScan(context, found.values.toList()) }
         onScanning(false)
         onMessage(
-            if (saved.isSuccess) "BLE sken dokončen. Zachyceno ${found.size} zařízení. Report uložen do Ethical World Vaultu."
-            else "BLE sken dokončen, ale report se nepodařilo uložit: ${saved.exceptionOrNull()?.message}"
+            when {
+                privacyMode -> "BLE sken dokončen. Privacy Mode je aktivní; report nebyl uložen."
+                saved?.isSuccess == true -> "BLE sken dokončen. Zachyceno ${found.size} zařízení. Report uložen do Ethical World Vaultu."
+                else -> "BLE sken dokončen, ale report se nepodařilo uložit: ${saved?.exceptionOrNull()?.message}"
+            }
         )
     }
 }
