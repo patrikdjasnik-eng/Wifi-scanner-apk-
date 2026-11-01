@@ -79,8 +79,7 @@ private fun WifiAnalyzerScreen(context: Context) {
 
     fun permitted(): Boolean {
         val location = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        val nearby = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.NEARBY_WIFI_DEVICES) == PackageManager.PERMISSION_GRANTED
-        return location && nearby
+        return location
     }
     fun readResults(resultsUpdated: Boolean) {
         if (!permitted()) { scanning = false; message = "Chybí oprávnění pro zobrazení okolních sítí."; return }
@@ -133,7 +132,6 @@ private fun WifiAnalyzerScreen(context: Context) {
 
     val permissionRequest = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
         val ok = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true &&
-            (Build.VERSION.SDK_INT < 33 || grants[Manifest.permission.NEARBY_WIFI_DEVICES] == true)
         if (ok) beginScan()
         else message = "Bez oprávnění polohy Android seznam okolních Wi-Fi sítí neposkytne."
     }
@@ -168,7 +166,6 @@ private fun WifiAnalyzerScreen(context: Context) {
                             Button(enabled = !scanning, modifier = Modifier.fillMaxWidth(), onClick = {
                                 if (!permitted()) {
                                     val permissions = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION)
-                                    if (Build.VERSION.SDK_INT >= 33) permissions.add(Manifest.permission.NEARBY_WIFI_DEVICES)
                                     permissionRequest.launch(permissions.toTypedArray())
                                 } else beginScan()
                             }) { Text(if (scanning) "Skenuji…" else "⌕  Skenovat okolní Wi-Fi") }
