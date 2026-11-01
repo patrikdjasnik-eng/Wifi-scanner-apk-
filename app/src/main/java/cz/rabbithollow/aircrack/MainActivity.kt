@@ -106,6 +106,7 @@ private fun WifiAnalyzerScreen(context: Context) {
     var lastScan by remember { mutableStateOf("Zatím neproběhlo") }
     var selectedTab by remember { mutableIntStateOf(0) }
     var search by remember { mutableStateOf("") }
+    var privacyMode by remember { mutableStateOf(context.getSharedPreferences("privacy", Context.MODE_PRIVATE).getBoolean("stealth_mode", true)) }
     var ownAddresses by remember { mutableStateOf(LocalAddressExclusion.currentAddresses(context)) }
 
     fun permitted(): Boolean {
@@ -126,7 +127,7 @@ private fun WifiAnalyzerScreen(context: Context) {
                         else -> "Neuvedeno"
                     }, ((now - r.timestamp / 1000L).coerceAtLeast(0L) / 1000L))
             }.sortedByDescending { it.rssi }
-            if (resultsUpdated && networks.isNotEmpty()) {
+            if (resultsUpdated && networks.isNotEmpty() && !privacyMode) {
                 runCatching {
                     MarkdownVault.saveWifiScan(
                         context,
@@ -194,6 +195,7 @@ private fun WifiAnalyzerScreen(context: Context) {
                 NavigationBarItem(selectedTab == 1, { selectedTab = 1 }, icon = { Text("⌖") }, label = { Text("Zařízení") })
                 NavigationBarItem(selectedTab == 2, { selectedTab = 2 }, icon = { Text("ᛒ") }, label = { Text("Bluetooth") })
                 NavigationBarItem(selectedTab == 3, { selectedTab = 3 }, icon = { Text("ⓘ") }, label = { Text("Návod") })
+                NavigationBarItem(selectedTab == 4, { selectedTab = 4 }, icon = { Text("◈") }, label = { Text("Soukromí") })
             }
         }
     ) { padding ->
@@ -261,7 +263,14 @@ private fun WifiAnalyzerScreen(context: Context) {
             LanDevicesScreen(context, Modifier.fillMaxSize().padding(padding).padding(16.dp))
         } else if (selectedTab == 2) {
             BluetoothScreen(context, Modifier.fillMaxSize().padding(padding).padding(16.dp))
-        } else Guide(Modifier.fillMaxSize().padding(padding).padding(16.dp))
+        } else if (selectedTab == 3) {
+            Guide(Modifier.fillMaxSize().padding(padding).padding(16.dp))
+        } else {
+            PrivacySettingsScreen(Modifier.fillMaxSize().padding(padding).padding(16.dp), privacyMode) {
+                privacyMode = it
+                context.getSharedPreferences("privacy", Context.MODE_PRIVATE).edit().putBoolean("stealth_mode", it).apply()
+            }
+        }
     }
 }
 
@@ -593,4 +602,32 @@ private fun startBluetoothScan(
             else "BLE sken dokončen, ale report se nepodařilo uložit: ${saved.exceptionOrNull()?.message}"
         )
     }
+}
+
+@Composable
+private fun PrivacySettingsScreen(modifier: Modifier, enabled: Boolean, onEnabledChange: (Boolean) -> Unit) {
+    LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { ElevatedCard(colors = CardDefaults.elevatedCardColors(containerColor = Color(0xFF14251F))) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("PRIVACY CONTROL", color = Color(0xFF8CF0B5), fontWeight = FontWeight.Bold)
+                Text("Stealth / Privacy Mode", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+                Text("Minimalizuje lokální digitální stopu aplikace. Nezajišťuje neviditelnost vůči routeru, Bluetooth skenerům ani Androidu.")
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { Text(if (enabled) "PRIVACY MODE ZAPNUT" else "PRIVACY MODE VYPNUT", fontWeight = FontWeight.Bold); Text("Při zapnutí se nové skeny neukládají do Markdown Vaultu.", style = MaterialTheme.typography.bodySmall) }
+                    Switch(checked = enabled, onCheckedChange = onEnabledChange)
+                }
+            }
+        } }
+        item { PrivacyFeature("Bez analytiky a reklam", "Aplikace aktuálně neobsahuje reklamní ani analytické SDK.") }
+        item { PrivacyFeature("Lokální zpracování", "Výsledky skenování se zpracovávají v zařízení a neposílají se do vzdáleného analytického backendu.") }
+        item { PrivacyFeature("Bez historie při zapnutí", "Nové Wi-Fi, LAN a BLE reporty se neukládají. Již existující reporty se automaticky nemažou.") }
+        item { PrivacyFeature("Bez zálohy", "Android zálohování privátních dat aplikace je vypnuté v manifestu.") }
+        item { PrivacyFeature("Hranice ochrany", "Router může vidět síťovou aktivitu a identifikátory zařízení. BLE vysílání může být zachyceno. Android může evidovat systémové události. VPN ani změna MAC nejsou součástí tohoto režimu.") }
+        item { Text("Pro omezení identifikace na Wi-Fi použij systémovou funkci Androidu pro náhodnou MAC adresu konkrétní sítě. Aplikace nebude MAC podvrhovat ani obcházet systémové ochrany.", style = MaterialTheme.typography.bodySmall) }
+    }
+}
+
+@Composable
+private fun PrivacyFeature(title: String, description: String) {
+    ElevatedCard { Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) { Text(title, fontWeight = FontWeight.Bold); Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
 }
