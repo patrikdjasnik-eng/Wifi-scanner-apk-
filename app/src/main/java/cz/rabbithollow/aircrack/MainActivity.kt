@@ -226,18 +226,14 @@ private fun WifiAnalyzerScreen(context: Context) {
                     }
                 }
                 item {
-                    ElevatedCard {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Text("Lokální rozhraní", fontWeight = FontWeight.Bold)
-                                TextButton(onClick = { ownAddresses = LocalAddressExclusion.currentAddresses(context) }) { Text("Obnovit") }
+                    ElevatedCard(colors = CardDefaults.elevatedCardColors(containerColor = Color(0xFF151D2D))) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("IP", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.ExtraBold)
+                            Column(Modifier.weight(1f)) {
+                                Text("Lokální rozhraní", fontWeight = FontWeight.SemiBold)
+                                Text(ownAddresses.sorted().firstOrNull() ?: "Adresa nedostupná", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            if (ownAddresses.isEmpty()) {
-                                Text("Aktivní síťové rozhraní neposkytlo lokální IP adresu.")
-                            } else {
-                                ownAddresses.sorted().forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
-                                Text("Tyto adresy budou automaticky vyloučeny z budoucího LAN skenování.", style = MaterialTheme.typography.bodySmall)
-                            }
+                            TextButton(onClick = { ownAddresses = LocalAddressExclusion.currentAddresses(context) }) { Text("Obnovit") }
                         }
                     }
                 }
