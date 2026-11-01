@@ -1,4 +1,4 @@
-# AirCrack Mobile — Wi-Fi analyzátor pro Android
+# Network Security Toolkit — síťová diagnostika pro Android
 
 ## Funkce
 - Skutečné výsledky Wi-Fi skenu získané přes Android Wi-Fi API.
@@ -57,3 +57,12 @@ Na kartě **Zařízení** lze spustit test dostupnosti hostů v IPv4 podsíti ak
 Implementace kombinuje `InetAddress.isReachable()` s TCP connect testy vybraných běžných portů. Android negarantuje, že `isReachable()` provede čistý ICMP Echo Request; podle systému a oprávnění může použít jiný mechanismus dostupnosti. TCP odpověď potvrzuje dostupnost konkrétní služby, nikoli ICMP ping. Výsledek proto označujeme jako **detekci dostupného hostitele**, nikoli jako garantovaný ICMP ping. Firewall, izolace klientů na Wi-Fi, spánek zařízení nebo blokování echo odpovědí mohou způsobit falešně negativní výsledek. Zařízení, které neodpoví, nemusí být vypnuté.
 
 Automatické prohledávání širších sítí než /24 je záměrně odmítnuto. Sken používej pouze v síti, kterou vlastníš nebo máš výslovné oprávnění spravovat.
+
+
+## Identifikace zařízení
+
+Aplikace při zobrazení výsledků používá konzervativní heuristiky nad hostname a omezenou sadou otevřených TCP portů. Výrobce ani model nelze z IP adresy samotné spolehlivě určit. MAC/OUI identifikace a aktivní mDNS/Bonjour inventarizace zatím nejsou implementované. Zařízení připojená pouze přes Bluetooth (například některá bezdrátová sluchátka) se v IP skenu nemusí objevit vůbec.
+
+## Ethical World Markdown Vault
+
+Po dokončení každého LAN skenu aplikace automaticky vytvoří český Markdown report v privátním úložišti: `files/ethical-world-vault/Skeny/`. Index historie je v `files/ethical-world-vault/INDEX.md`. Report obsahuje rozsah, datum, počet prověřených adres, seznam zařízení, otevřené porty, klasifikační indicie a omezení detekce. Vault je zatím interní offline úložiště aplikace; export/synchronizace a plnohodnotný editor Markdownu budou následovat. Odinstalace aplikace smaže její privátní data.
