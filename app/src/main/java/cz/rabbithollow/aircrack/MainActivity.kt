@@ -8,7 +8,9 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.net.wifi.ScanResult
 import android.net.wifi.WifiManager
+import android.location.LocationManager
 import android.os.Build
+import android.os.SystemClock
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -40,7 +42,7 @@ class MainActivity : ComponentActivity() {
 
 private data class WifiNetwork(
     val ssid: String, val bssid: String, val frequency: Int, val rssi: Int,
-    val capabilities: String, val channelWidth: String
+    val capabilities: String, val channelWidth: String, val ageSeconds: Long
 ) {
     val band: String get() = when (frequency) {
         in 2400..2500 -> "2,4 GHz"
@@ -80,9 +82,10 @@ private fun WifiAnalyzerScreen(context: Context) {
         val nearby = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.NEARBY_WIFI_DEVICES) == PackageManager.PERMISSION_GRANTED
         return location && nearby
     }
-    fun readResults() {
+    fun readResults(resultsUpdated: Boolean) {
         if (!permitted()) { scanning = false; message = "Chybí oprávnění pro zobrazení okolních sítí."; return }
         try {
+            val now = SystemClock.elapsedRealtime()
             networks = manager.scanResults.map { r ->
                 WifiNetwork(r.SSID.ifBlank { "(skrytá síť)" }, r.BSSID ?: "Neznámá MAC", r.frequency, r.level,
                     r.capabilities ?: "Neuvedeno", when (r.channelWidth) {
@@ -91,27 +94,52 @@ private fun WifiAnalyzerScreen(context: Context) {
                         ScanResult.CHANNEL_WIDTH_80MHZ -> "80 MHz"
                         ScanResult.CHANNEL_WIDTH_160MHZ -> "160 MHz"
                         else -> "Neuvedeno"
-                    })
+                    }, ((now - r.timestamp / 1000L).coerceAtLeast(0L) / 1000L))
             }.sortedByDescending { it.rssi }
-            message = if (networks.isEmpty()) "Android nevrátil žádné sítě. Ověř Wi-Fi a zkus sken později."
-                else "Systém vrátil " + networks.size + " sítí. Seřazeno podle síly signálu."
+            message = when {
+                networks.isEmpty() -> "Android nevrátil žádné sítě. Ověř Wi-Fi, zapnutí polohových služeb a podporu telefonu."
+                resultsUpdated -> "Android oznámil nové výsledky. Nalezeno " + networks.size + " sítí."
+                else -> "Zobrazuji dostupné výsledky z mezipaměti. Nový sken nebyl systémem potvrzen."
+            }
             lastScan = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
         } catch (_: SecurityException) { message = "Android zamítl přístup k výsledkům skenu." }
         scanning = false
     }
+    fun beginScan() {
+        if (!manager.isWifiEnabled) {
+            scanning = false
+            message = "Wi-Fi je vypnutá. Zapni ji v nastavení telefonu."
+            return
+        }
+        val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        if (Build.VERSION.SDK_INT >= 28 && !locationManager.isLocationEnabled) {
+            scanning = false
+            message = "Polohové služby jsou vypnuté. Android je pro sken okolních sítí vyžaduje."
+            return
+        }
+        scanning = true
+        message = "Požadavek na sken byl předán Androidu…"
+        val started = try { manager.startScan() } catch (_: SecurityException) { false }
+        if (!started) {
+            scanning = false
+            message = "Android nový sken odmítl nebo omezil. Dosavadní výsledky zůstávají dostupné."
+        } else {
+            scope.launch {
+                delay(12000)
+                if (scanning) readResults(false)
+            }
+        }
+    }
+
     val permissionRequest = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
         val ok = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true &&
             (Build.VERSION.SDK_INT < 33 || grants[Manifest.permission.NEARBY_WIFI_DEVICES] == true)
-        if (ok) {
-            scanning = true
-            val started = try { manager.startScan() } catch (_: SecurityException) { false }
-            if (!started) { scanning = false; message = "Android omezil skenování. Zkus to znovu za chvíli." }
-            else scope.launch { delay(2500); readResults() }
-        } else message = "Bez oprávnění polohy Android seznam okolních Wi-Fi sítí neposkytne."
+        if (ok) beginScan()
+        else message = "Bez oprávnění polohy Android seznam okolních Wi-Fi sítí neposkytne."
     }
     DisposableEffect(context) {
         val receiver = object : BroadcastReceiver() {
-            override fun onReceive(c: Context?, i: Intent?) { readResults() }
+            override fun onReceive(c: Context?, i: Intent?) { readResults(i?.getBooleanExtra(WifiManager.EXTRA_RESULTS_UPDATED, false) == true) }
         }
         val filter = IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION)
         if (Build.VERSION.SDK_INT >= 33) context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
@@ -142,12 +170,7 @@ private fun WifiAnalyzerScreen(context: Context) {
                                     val permissions = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION)
                                     if (Build.VERSION.SDK_INT >= 33) permissions.add(Manifest.permission.NEARBY_WIFI_DEVICES)
                                     permissionRequest.launch(permissions.toTypedArray())
-                                } else {
-                                    scanning = true
-                                    val started = try { manager.startScan() } catch (_: SecurityException) { false }
-                                    if (!started) { scanning = false; message = "Sken Androidem odmítnut nebo omezen. Zkus to později." }
-                                    else message = "Probíhá sken okolních sítí…"
-                                }
+                                } else beginScan()
                             }) { Text(if (scanning) "Skenuji…" else "⌕  Skenovat okolní Wi-Fi") }
                             if (scanning) LinearProgressIndicator(Modifier.fillMaxWidth())
                             Text(message, style = MaterialTheme.typography.bodySmall)
@@ -184,11 +207,11 @@ private fun WifiCard(n: WifiNetwork) {
             }
             HorizontalDivider()
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Column { Text("Odhad vzdálenosti", style = MaterialTheme.typography.labelSmall); Text(n.estimatedMeters, fontWeight = FontWeight.Bold) }
+                Column { Text("Modelový odhad vzdálenosti", style = MaterialTheme.typography.labelSmall); Text(n.estimatedMeters, fontWeight = FontWeight.Bold) }
                 Column(horizontalAlignment = Alignment.End) { Text("Kanál / šířka", style = MaterialTheme.typography.labelSmall); Text(frequencyChannel(n.frequency) + " / " + n.channelWidth) }
             }
             Text("Zabezpečení: " + security(n.capabilities), style = MaterialTheme.typography.bodySmall)
-            Text(n.frequency.toString() + " MHz", style = MaterialTheme.typography.labelSmall)
+            Text(n.frequency.toString() + " MHz • stáří výsledku: " + n.ageSeconds + " s", style = MaterialTheme.typography.labelSmall)
         }
     }
 }
