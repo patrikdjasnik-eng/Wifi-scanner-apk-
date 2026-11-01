@@ -501,7 +501,11 @@ private fun SignalRadar(active: Boolean, modifier: Modifier = Modifier) {
 
 @Composable
 private fun WifiCard(n: WifiNetwork, context: Context) {
-    ElevatedCard {
+    var detailsOpen by remember { mutableStateOf(false) }
+    var alias by remember { mutableStateOf(context.getSharedPreferences("wifi_inventory", Context.MODE_PRIVATE).getString(n.bssid, "") ?: "") }
+    var notes by remember { mutableStateOf(context.getSharedPreferences("wifi_inventory", Context.MODE_PRIVATE).getString(n.bssid + "_notes", "") ?: "") }
+    var favorite by remember { mutableStateOf(context.getSharedPreferences("wifi_inventory", Context.MODE_PRIVATE).getBoolean(n.bssid + "_favorite", false)) }
+    ElevatedCard(onClick = { detailsOpen = true }) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { Text(n.ssid, fontWeight = FontWeight.SemiBold); Text(n.bssid, style = MaterialTheme.typography.labelSmall) }
@@ -525,16 +529,25 @@ private fun WifiCard(n: WifiNetwork, context: Context) {
             }
             Text("BSSID  ${n.bssid}", style = MaterialTheme.typography.labelSmall)
             Text("Stáří výsledku: ${n.ageSeconds} s", style = MaterialTheme.typography.labelSmall)
-            Button(
-                onClick = {
-                    runCatching {
-                        context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    }
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("Připojit přes Android  →") }
-            Text("Android otevře systémové připojení. Zde můžeš vybrat síť a zadat její heslo, pokud k němu máš oprávnění.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            OutlinedButton(onClick = { detailsOpen = true }, modifier = Modifier.fillMaxWidth()) { Text("Otevřít interní detail") }
         }
+    }
+    if (detailsOpen) {
+        AlertDialog(onDismissRequest = { detailsOpen = false }, title = { Text(alias.ifBlank { n.ssid }) }, text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("BSSID: " + n.bssid)
+                Text("Zabezpečení: " + security(n.capabilities))
+                Text("Pásmo: " + n.band + " • kanál " + frequencyChannel(n.frequency))
+                Text("Frekvence: " + n.frequency + " MHz • šířka " + n.channelWidth)
+                Text("Signál: " + n.rssi + " dBm • " + n.signalLabel)
+                OutlinedTextField(value = alias, onValueChange = { alias = it.take(80) }, label = { Text("Vlastní název") }, singleLine = true)
+                OutlinedTextField(value = notes, onValueChange = { notes = it.take(500) }, label = { Text("Poznámky") }, minLines = 2)
+                Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(checked = favorite, onCheckedChange = { favorite = it }); Text("Oblíbená síť") }
+            }
+        }, confirmButton = { TextButton(onClick = {
+            context.getSharedPreferences("wifi_inventory", Context.MODE_PRIVATE).edit().putString(n.bssid, alias).putString(n.bssid + "_notes", notes).putBoolean(n.bssid + "_favorite", favorite).apply()
+            detailsOpen = false
+        }) { Text("Uložit do inventáře") } }, dismissButton = { TextButton(onClick = { detailsOpen = false }) { Text("Zavřít") } })
     }
 }
 private fun frequencyChannel(f: Int): String = when (f) {
