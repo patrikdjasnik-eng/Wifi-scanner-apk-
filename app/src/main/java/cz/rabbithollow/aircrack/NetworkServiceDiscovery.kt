@@ -88,12 +88,15 @@ object NetworkServiceDiscovery {
         lateinit var resolveNext: () -> Unit
 
         resolveNext = {
-            val next = if (resolving.compareAndSet(false, true)) queue.poll() else null
-            if (next == null) {
-                resolving.set(false)
-            } else {
-                try {
-                    manager.resolveService(next, object : NsdManager.ResolveListener {
+            val shouldStart = resolving.compareAndSet(false, true)
+            if (shouldStart) {
+                val next = queue.poll()
+                if (next == null) {
+                    resolving.set(false)
+                    if (queue.isNotEmpty()) resolveNext()
+                } else {
+                    try {
+                        manager.resolveService(next, object : NsdManager.ResolveListener {
                         override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) {
                             resolving.set(false)
                             resolveNext()
@@ -114,10 +117,11 @@ object NetworkServiceDiscovery {
                             resolving.set(false)
                             resolveNext()
                         }
-                    })
-                } catch (_: Exception) {
-                    resolving.set(false)
-                    resolveNext()
+                        })
+                    } catch (_: Exception) {
+                        resolving.set(false)
+                        resolveNext()
+                    }
                 }
             }
         }
