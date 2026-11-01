@@ -618,7 +618,9 @@ private fun LanDevicesScreen(context: Context, modifier: Modifier = Modifier) {
                                     devices = result.devices
                                     own = result.ownAddresses
                                     subnet = result.subnet
-                                    if (context.getSharedPreferences("privacy", Context.MODE_PRIVATE).getBoolean("stealth_mode", true)) {
+                                    val privacyEnabled = context.getSharedPreferences("privacy", Context.MODE_PRIVATE).getBoolean("stealth_mode", true)
+                                    val changes = if (privacyEnabled) null else NetworkHistory.observe(context, result.devices)
+                                    if (privacyEnabled) {
                                         lastReport = ""
                                         status = "Sken dokončen. Privacy Mode je aktivní; report nebyl uložen."
                                     } else {
@@ -629,6 +631,13 @@ private fun LanDevicesScreen(context: Context, modifier: Modifier = Modifier) {
                                         } else {
                                             "Dokončeno. Odpovědělo ${devices.size} zařízení z ${result.checkedHosts} testovaných adres. Report byl uložen."
                                         }
+                                    }
+                                    if (changes != null && (changes.firstSeen.isNotEmpty() || changes.returned.isNotEmpty())) {
+                                        val labels = buildList {
+                                            if (changes.firstSeen.isNotEmpty()) add("nová: ${changes.firstSeen.joinToString()}")
+                                            if (changes.returned.isNotEmpty()) add("znovu dostupná: ${changes.returned.joinToString()}")
+                                        }
+                                        status += " Změny v síti — " + labels.joinToString("; ") + "."
                                     }
                                 } catch (e: Exception) {
                                     status = e.message ?: "Sken se nepodařilo dokončit."
