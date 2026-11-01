@@ -24,7 +24,7 @@ object MarkdownVault {
             appendLine("---")
             appendLine("typ: sitovy-sken")
             appendLine("datum: \"$readable\"")
-            appendLine("podsит: \"${result.subnet}\"".replace("podsит", "podsít"))
+            appendLine("podsít: \"${result.subnet}\"")
             appendLine("pocet_zarizeni: ${result.devices.size}")
             appendLine("kontrolovane_adresy: ${result.checkedHosts}")
             appendLine("---")
