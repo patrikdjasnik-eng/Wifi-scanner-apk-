@@ -876,23 +876,56 @@ private fun BluetoothScreen(context: Context, modifier: Modifier = Modifier) {
                 }
             }
         }
-        items(records, key = { it.address }) { device ->
-            ElevatedCard {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(device.name ?: "Zařízení bez vysílaného názvu", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                    Text(device.address, style = MaterialTheme.typography.bodyMedium)
-                    Text(device.deviceType, color = MaterialTheme.colorScheme.secondary)
-                    Text("Signál: ${device.rssi} dBm", style = MaterialTheme.typography.bodySmall)
-                    Text("Výrobní identifikátory: " + device.manufacturerIds.joinToString().ifBlank { "neohlášeny" }, style = MaterialTheme.typography.bodySmall)
-                    Text("Service UUID: " + device.serviceUuids.joinToString().ifBlank { "neohlášeny" }, style = MaterialTheme.typography.labelSmall)
-                    Text("Název, adresa a vysílané identifikátory jsou pouze indicie; samy o sobě nepotvrzují výrobce ani model.", style = MaterialTheme.typography.labelSmall)
-                }
-            }
-        }
+        items(records, key = { it.address }) { device -> BluetoothDeviceCard(device, context) }
         item {
             Text("BLE sken nezachytí všechna Bluetooth zařízení. Klasické Bluetooth bez BLE vysílání, zařízení v úsporném režimu nebo zařízení, která právě neinzerují, se nemusí objevit. Některé telefony používají náhodné BLE adresy.", style = MaterialTheme.typography.bodySmall)
         }
     }
+}
+
+@Composable
+private fun BluetoothDeviceCard(device: BluetoothDeviceRecord, context: Context) {
+    var open by remember { mutableStateOf(false) }
+    val prefs = remember { context.getSharedPreferences("ble_inventory", Context.MODE_PRIVATE) }
+    var alias by remember(device.address) { mutableStateOf(prefs.getString(device.address, "") ?: "") }
+    var notes by remember(device.address) { mutableStateOf(prefs.getString(device.address + "_notes", "") ?: "") }
+    var favorite by remember(device.address) { mutableStateOf(prefs.getBoolean(device.address + "_favorite", false)) }
+    ElevatedCard(onClick = { open = true }) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(alias.ifBlank { device.name ?: "Zařízení bez vysílaného názvu" }, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+            Text(device.address)
+            Text(device.deviceType + " • " + device.rssi + " dBm")
+            TextButton(onClick = { open = true }) { Text("Detail a inventář") }
+        }
+    }
+    if (open) AlertDialog(
+        onDismissRequest = { open = false },
+        title = { Text(alias.ifBlank { device.name ?: "BLE zařízení" }) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Adresa: " + device.address)
+                Text("Typ: " + device.deviceType + " • RSSI " + device.rssi + " dBm")
+                Text("Service UUID: " + device.serviceUuids.joinToString().ifBlank { "neohlášeny" })
+                Text("Manufacturer IDs: " + device.manufacturerIds.joinToString().ifBlank { "neohlášeny" })
+                OutlinedTextField(value = alias, onValueChange = { alias = it.take(80) }, label = { Text("Vlastní název") }, singleLine = true)
+                OutlinedTextField(value = notes, onValueChange = { notes = it.take(500) }, label = { Text("Poznámky") }, minLines = 2)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = favorite, onCheckedChange = { favorite = it })
+                    Text("Oblíbené zařízení")
+                }
+                Text("BLE reklama je pasivní pozorování; GATT služby vyžadují samostatné připojení a oprávnění.", style = MaterialTheme.typography.labelSmall)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                prefs.edit().putString(device.address, alias)
+                    .putString(device.address + "_notes", notes)
+                    .putBoolean(device.address + "_favorite", favorite).apply()
+                open = false
+            }) { Text("Uložit do inventáře") }
+        },
+        dismissButton = { TextButton(onClick = { open = false }) { Text("Zavřít") } }
+    )
 }
 
 private fun startBluetoothScan(
