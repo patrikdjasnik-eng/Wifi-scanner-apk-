@@ -3,7 +3,6 @@ package cz.rabbithollow.aircrack
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.LinkProperties
-import android.os.Build
 import java.net.Inet4Address
 import java.net.Inet6Address
 import java.net.InetAddress
@@ -31,6 +30,9 @@ object LocalAddressExclusion {
         normalize(candidate) in ownAddresses
 
     fun isOwnAddress(candidate: String, ownAddresses: Set<String>): Boolean {
+        val isNumericIpv4 = candidate.matches(Regex("""\\d{1,3}(\\.\\d{1,3}){3}"""))
+        val isNumericIpv6 = candidate.contains(':')
+        if (!isNumericIpv4 && !isNumericIpv6) return false
         val parsed = runCatching { InetAddress.getByName(candidate) }.getOrNull() ?: return false
         return isOwnAddress(parsed, ownAddresses)
     }
