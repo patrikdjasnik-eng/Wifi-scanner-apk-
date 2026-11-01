@@ -1,131 +1,231 @@
 package cz.rabbithollow.aircrack
 
+import android.Manifest
+import android.content.BroadcastReceiver
 import android.content.Context
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.net.wifi.ScanResult
 import android.net.wifi.WifiManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.Dispatchers
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.net.InetSocketAddress
-import java.net.Socket
-
-data class HostResult(val ip: String, val reachable: Boolean, val port: Int)
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlin.math.pow
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { AirCrackApp(this) }
+        setContent { MaterialTheme(colorScheme = darkColorScheme()) { WifiAnalyzerScreen(this) } }
+    }
+}
+
+private data class WifiNetwork(
+    val ssid: String, val bssid: String, val frequency: Int, val rssi: Int,
+    val capabilities: String, val channelWidth: String
+) {
+    val band: String get() = when (frequency) {
+        in 2400..2500 -> "2,4 GHz"
+        in 4900..5900 -> "5 GHz"
+        in 5925..7125 -> "6 GHz"
+        else -> "Neznámé pásmo"
+    }
+    val signalLabel: String get() = when {
+        rssi >= -50 -> "Výborný"
+        rssi >= -60 -> "Velmi dobrý"
+        rssi >= -67 -> "Dobrý"
+        rssi >= -75 -> "Slabší"
+        else -> "Slabý"
+    }
+    val signalPercent: Int get() = ((rssi + 100).coerceIn(0, 70) * 100 / 70)
+    val estimatedMeters: String get() {
+        val meters = 10.0.pow((-40.0 - rssi) / 27.0).coerceIn(0.5, 100.0)
+        return if (meters < 10) String.format(Locale.ROOT, "≈ %.1f m", meters)
+        else String.format(Locale.ROOT, "≈ %.0f m", meters)
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AirCrackApp(context: Context) {
+private fun WifiAnalyzerScreen(context: Context) {
+    val manager = remember { context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager }
     val scope = rememberCoroutineScope()
-    var status by remember { mutableStateOf("Připraveno") }
-    var wifi by remember { mutableStateOf(readWifiInfo(context)) }
-    var subnet by remember { mutableStateOf("192.168.1") }
-    var start by remember { mutableStateOf("1") }
-    var end by remember { mutableStateOf("32") }
-    var portText by remember { mutableStateOf("80") }
-    var busy by remember { mutableStateOf(false) }
-    var results by remember { mutableStateOf(listOf<HostResult>()) }
-    MaterialTheme(colorScheme = darkColorScheme()) {
-        Scaffold(topBar = { TopAppBar(title = { Text("AirCrack Mobile") }) }) { padding ->
-            LazyColumn(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                item {
-                    Text("Wi-Fi diagnostika", style = MaterialTheme.typography.titleLarge)
-                    Text(wifi, style = MaterialTheme.typography.bodyMedium)
-                    OutlinedButton(onClick = { wifi = readWifiInfo(context) }) { Text("Obnovit stav Wi-Fi") }
-                }
-                item {
-                    HorizontalDivider()
-                    Text("Kontrola vlastní LAN", style = MaterialTheme.typography.titleLarge)
-                    Text("TCP connect check pouze pro rozsah, který vlastníš nebo máš povolený.")
-                    OutlinedTextField(subnet, { subnet = it }, label = { Text("První 3 oktety IPv4") }, singleLine = true)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(start, { start = it.filter(Char::isDigit).take(3) }, modifier = Modifier.weight(1f), label = { Text("Od") })
-                        OutlinedTextField(end, { end = it.filter(Char::isDigit).take(3) }, modifier = Modifier.weight(1f), label = { Text("Do") })
-                    }
-                    OutlinedTextField(portText, { portText = it.filter(Char::isDigit).take(5) }, label = { Text("TCP port") }, singleLine = true)
-                    Button(enabled = !busy, onClick = {
-                        val a = start.toIntOrNull() ?: 1
-                        val b = end.toIntOrNull() ?: 32
-                        val p = portText.toIntOrNull() ?: 80
-                        if (!subnet.matches(Regex("""(?:\d{1,3}\.){2}\d{1,3}""")) ||
-                            subnet.split(".").any { it.toIntOrNull() !in 0..255 } ||
-                            a !in 1..254 || b !in a..254 || b - a > 63 || p !in 1..65535) {
-                            status = "Neplatný rozsah. Rozsah je omezen na max. 64 adres."
-                        } else {
-                            busy = true
-                            results = emptyList()
-                            status = "Kontroluji $subnet.$a až $subnet.$b:$p…"
-                            scope.launch {
-                                results = withContext(Dispatchers.IO) {
-                                    (a..b).map { n ->
-                                        val ip = "$subnet.$n"
-                                        val ok = try {
-                                            Socket().use { s -> s.connect(InetSocketAddress(ip, p), 450); true }
-                                        } catch (_: Exception) { false }
-                                        HostResult(ip, ok, p)
-                                    }
-                                }
-                                status = "Dokončeno: ${results.count { it.reachable }} otevřených TCP spojení."
-                                busy = false
-                            }
-                        }
-                    }) { Text(if (busy) "Kontroluji…" else "Spustit LAN kontrolu") }
-                    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    Text(status)
-                }
-                item { HorizontalDivider(); Text("Výsledky", style = MaterialTheme.typography.titleLarge) }
-                items(results) { r ->
-                    ListItem(
-                        headlineContent = { Text(r.ip) },
-                        supportingContent = { Text("TCP ${r.port}: ${if (r.reachable) "dostupný" else "bez odpovědi"}") },
-                        trailingContent = { Text(if (r.reachable) "OPEN" else "—") }
-                    )
-                }
-                item {
-                    HorizontalDivider()
-                    Text("PCAP / Wireshark", style = MaterialTheme.typography.titleLarge)
-                    Text("Android bez rootu neposkytuje běžné aplikaci monitor mode. Offline import PCAP analyzátoru doplníme v další iteraci; tato verze nezachytává cizí provoz.")
-                    Text("Verze 0.1.0 • Bez rootu • Lokální diagnostika", style = MaterialTheme.typography.labelSmall)
-                }
+    var networks by remember { mutableStateOf<List<WifiNetwork>>(emptyList()) }
+    var scanning by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("Zapni Wi-Fi a spusť skenování.") }
+    var lastScan by remember { mutableStateOf("Zatím neproběhlo") }
+    var selectedTab by remember { mutableIntStateOf(0) }
+    var search by remember { mutableStateOf("") }
+
+    fun permitted(): Boolean {
+        val location = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val nearby = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.NEARBY_WIFI_DEVICES) == PackageManager.PERMISSION_GRANTED
+        return location && nearby
+    }
+    fun readResults() {
+        if (!permitted()) { scanning = false; message = "Chybí oprávnění pro zobrazení okolních sítí."; return }
+        try {
+            networks = manager.scanResults.map { r ->
+                WifiNetwork(r.SSID.ifBlank { "(skrytá síť)" }, r.BSSID ?: "Neznámá MAC", r.frequency, r.level,
+                    r.capabilities ?: "Neuvedeno", when (r.channelWidth) {
+                        ScanResult.CHANNEL_WIDTH_20MHZ -> "20 MHz"
+                        ScanResult.CHANNEL_WIDTH_40MHZ -> "40 MHz"
+                        ScanResult.CHANNEL_WIDTH_80MHZ -> "80 MHz"
+                        ScanResult.CHANNEL_WIDTH_160MHZ -> "160 MHz"
+                        else -> "Neuvedeno"
+                    })
+            }.sortedByDescending { it.rssi }
+            message = if (networks.isEmpty()) "Android nevrátil žádné sítě. Ověř Wi-Fi a zkus sken později."
+                else "Systém vrátil " + networks.size + " sítí. Seřazeno podle síly signálu."
+            lastScan = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
+        } catch (_: SecurityException) { message = "Android zamítl přístup k výsledkům skenu." }
+        scanning = false
+    }
+    val permissionRequest = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+        val ok = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true &&
+            (Build.VERSION.SDK_INT < 33 || grants[Manifest.permission.NEARBY_WIFI_DEVICES] == true)
+        if (ok) {
+            scanning = true
+            val started = try { manager.startScan() } catch (_: SecurityException) { false }
+            if (!started) { scanning = false; message = "Android omezil skenování. Zkus to znovu za chvíli." }
+            else scope.launch { delay(2500); readResults() }
+        } else message = "Bez oprávnění polohy Android seznam okolních Wi-Fi sítí neposkytne."
+    }
+    DisposableEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(c: Context?, i: Intent?) { readResults() }
+        }
+        val filter = IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION)
+        if (Build.VERSION.SDK_INT >= 33) context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        else @Suppress("DEPRECATION") context.registerReceiver(receiver, filter)
+        onDispose { try { context.unregisterReceiver(receiver) } catch (_: Exception) { } }
+    }
+    val visible = networks.filter { search.isBlank() || it.ssid.contains(search, true) || it.bssid.contains(search, true) }
+
+    Scaffold(
+        topBar = { TopAppBar(title = { Column { Text("AIRCRACK MOBILE", fontWeight = FontWeight.Bold); Text("Wi-Fi analyzátor", style = MaterialTheme.typography.labelSmall) } }) },
+        bottomBar = {
+            NavigationBar {
+                NavigationBarItem(selectedTab == 0, { selectedTab = 0 }, icon = { Text("⌁") }, label = { Text("Wi-Fi okolí") })
+                NavigationBarItem(selectedTab == 1, { selectedTab = 1 }, icon = { Text("ⓘ") }, label = { Text("Návod") })
             }
         }
+    ) { padding ->
+        if (selectedTab == 0) {
+            LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp)) {
+                item {
+                    ElevatedCard {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Okolní bezdrátové sítě", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            Text("Živá data z Wi-Fi API systému Android. Žádné demonstrační záznamy.")
+                            Button(enabled = !scanning, modifier = Modifier.fillMaxWidth(), onClick = {
+                                if (!permitted()) {
+                                    val permissions = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION)
+                                    if (Build.VERSION.SDK_INT >= 33) permissions.add(Manifest.permission.NEARBY_WIFI_DEVICES)
+                                    permissionRequest.launch(permissions.toTypedArray())
+                                } else {
+                                    scanning = true
+                                    val started = try { manager.startScan() } catch (_: SecurityException) { false }
+                                    if (!started) { scanning = false; message = "Sken Androidem odmítnut nebo omezen. Zkus to později." }
+                                    else message = "Probíhá sken okolních sítí…"
+                                }
+                            }) { Text(if (scanning) "Skenuji…" else "⌕  Skenovat okolní Wi-Fi") }
+                            if (scanning) LinearProgressIndicator(Modifier.fillMaxWidth())
+                            Text(message, style = MaterialTheme.typography.bodySmall)
+                            Text("Poslední sken: " + lastScan, style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+                item { OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), label = { Text("Filtrovat SSID nebo BSSID") }, singleLine = true) }
+                item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Nalezené sítě", fontWeight = FontWeight.Bold); Text(visible.size.toString() + " / " + networks.size)
+                } }
+                items(visible, key = { it.bssid + it.frequency }) { WifiCard(it) }
+                if (visible.isEmpty()) item { Text("Žádné výsledky. Stiskni tlačítko skenování a povol oprávnění Androidu.") }
+                item { Text("Android omezuje četnost skenů. Skryté sítě nebo kanály nepodporované telefonem se nemusí zobrazit.", style = MaterialTheme.typography.bodySmall) }
+            }
+        } else Guide(Modifier.fillMaxSize().padding(padding).padding(16.dp))
     }
 }
 
-@Suppress("DEPRECATION")
-private fun readWifiInfo(context: Context): String {
-    val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-    val network = cm.activeNetwork
-    val caps = cm.getNetworkCapabilities(network)
-    val transport = when {
-        caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true -> "Wi-Fi"
-        caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true -> "Mobilní data"
-        else -> "Neznámé / offline"
+@Composable
+private fun WifiCard(n: WifiNetwork) {
+    ElevatedCard {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) { Text(n.ssid, fontWeight = FontWeight.SemiBold); Text(n.bssid, style = MaterialTheme.typography.labelSmall) }
+                Text(n.rssi.toString() + " dBm", fontWeight = FontWeight.Bold)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                LinearProgressIndicator(progress = { n.signalPercent / 100f }, Modifier.weight(1f))
+                Spacer(Modifier.width(8.dp)); Text(n.signalPercent.toString() + " %", style = MaterialTheme.typography.labelSmall)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Signál: " + n.signalLabel, style = MaterialTheme.typography.bodySmall); Text(n.band, style = MaterialTheme.typography.bodySmall)
+            }
+            HorizontalDivider()
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Column { Text("Odhad vzdálenosti", style = MaterialTheme.typography.labelSmall); Text(n.estimatedMeters, fontWeight = FontWeight.Bold) }
+                Column(horizontalAlignment = Alignment.End) { Text("Kanál / šířka", style = MaterialTheme.typography.labelSmall); Text(frequencyChannel(n.frequency) + " / " + n.channelWidth) }
+            }
+            Text("Zabezpečení: " + security(n.capabilities), style = MaterialTheme.typography.bodySmall)
+            Text(n.frequency.toString() + " MHz", style = MaterialTheme.typography.labelSmall)
+        }
     }
-    val wm = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
-    val info = wm.connectionInfo
-    return buildString {
-        append("Připojení: $transport\n")
-        append("SSID: ${info.ssid ?: "nedostupné"}\n")
-        append("BSSID: ${info.bssid ?: "nedostupné"}\n")
-        append("RSSI: ${info.rssi} dBm • Frekvence: ${info.frequency} MHz\n")
-        append("Link speed: ${info.linkSpeed} Mbps\n")
-        append("IP: ${android.text.format.Formatter.formatIpAddress(info.ipAddress)}")
+}
+private fun frequencyChannel(f: Int): String = when (f) {
+    in 2412..2472 -> ((f - 2407) / 5).toString()
+    2484 -> "14"
+    in 5000..5895 -> ((f - 5000) / 5).toString()
+    in 5955..7115 -> ((f - 5950) / 5).toString()
+    else -> "?"
+}
+private fun security(s: String): String = when {
+    s.contains("WPA3", true) -> "WPA3"
+    s.contains("WPA2", true) -> "WPA2"
+    s.contains("WPA", true) -> "WPA"
+    s.contains("WEP", true) -> "WEP – zastaralé"
+    s.contains("ESS", true) -> "Otevřená / bez uvedeného zabezpečení"
+    else -> s
+}
+
+@Composable
+private fun Guide(modifier: Modifier) {
+    LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item { Text("Podrobný návod", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
+        item { GuideSection("1. Spuštění skenu", "Zapni Wi-Fi v nastavení telefonu. Otevři kartu Wi-Fi okolí a stiskni Skenovat okolní Wi-Fi. Při prvním spuštění povol systémová oprávnění. Aplikace zobrazí pouze výsledky, které vrátí Wi-Fi čip a Android.") }
+        item { GuideSection("2. Síla signálu RSSI", "RSSI se měří v dBm a je záporné číslo. Čím blíže nule, tím silnější signál. Orientačně: −50 dBm a lepší výborný, −51 až −60 velmi dobrý, −61 až −67 dobrý, −68 až −75 slabší a pod −75 slabý. Zdi, rušení a anténa telefonu měření ovlivňují.") }
+        item { GuideSection("3. Odhad vzdálenosti", "Jde o hrubý model z RSSI, nikoli skutečné měření. Používá referenci −40 dBm ve vzdálenosti 1 m a exponent útlumu 2,7 pro vnitřní prostředí. Výkon routeru, antény, překážky a odrazy mohou výsledek výrazně změnit. Není to GPS ani lokalizace osob.") }
+        item { GuideSection("4. Pásma", "2,4 GHz má obvykle delší dosah, ale více rušení. 5 GHz nabízí vyšší kapacitu na kratší vzdálenost. 6 GHz vyžaduje kompatibilní telefon i router. Kanál je odvozen z frekvence, kterou nahlásil Android.") }
+        item { GuideSection("5. Zabezpečení", "Aplikace čte bezpečnostní schopnosti oznámené přístupovým bodem. WPA3 je preferované, WPA2 běžné, WEP zastaralé a otevřená síť nemá Wi-Fi šifrování. Aplikace neověřuje sílu hesla ani zranitelnost routeru.") }
+        item { GuideSection("6. Proč některé sítě chybí", "Android omezuje četnost skenů kvůli baterii a soukromí. Výsledky mohou být starší, skryté SSID se zobrazí bez názvu a dostupná pásma závisí na telefonu a regionálních pravidlech. Zkus sken zopakovat později.") }
+        item { GuideSection("7. Oprávnění a soukromí", "Android vyžaduje pro seznam okolních Wi-Fi sítí oprávnění polohy; novější verze mohou požadovat také zařízení v okolí. Aplikace tato oprávnění používá pro sken a výsledky neposílá na server.") }
+        item { GuideSection("8. Bezpečné použití", "Používej diagnostiku jen ve vlastní síti nebo s výslovným souhlasem jejího provozovatele. Tato verze je Wi-Fi analyzátor, nikoli nástroj k prolomení hesel, odpojování klientů nebo zachytávání cizí komunikace.") }
+        item { Text("AirCrack Mobile • Česká dokumentace • Verze 0.2.0", style = MaterialTheme.typography.labelSmall) }
     }
+}
+@Composable
+private fun GuideSection(title: String, body: String) {
+    ElevatedCard { Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold); Text(body)
+    } }
 }
