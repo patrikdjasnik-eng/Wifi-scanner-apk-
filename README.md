@@ -33,3 +33,9 @@ Android omezuje četnost skenování kvůli baterii a soukromí. Výsledky mohou
 
 ## Bezpečnost
 Používej diagnostiku pouze ve vlastní síti nebo se souhlasem jejího provozovatele.
+
+## Vlastní IP adresy a ochrana před skenováním sebe sama
+
+Aplikace načítá IP adresy aktivního síťového spojení telefonu z Android Connectivity API a zobrazuje je v sekci **Vlastní adresy zařízení**. Modul `LocalAddressExclusion` poskytuje kontrolu `isOwnAddress()`, kterou musí LAN skener použít před zařazením každého cíle do skenovací fronty.
+
+Důležité: aktuální verze zatím neobsahuje aktivní LAN IP skener. Detekce adres je implementovaná a připravená pro jeho integraci; nelze proto tvrdit, že aplikace již nyní při LAN skenu vynechává vlastní IP. Detekce vychází z aktivního síťového spojení Androidu a může se změnit při přepnutí Wi-Fi, mobilních dat nebo VPN.
