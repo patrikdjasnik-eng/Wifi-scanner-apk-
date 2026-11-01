@@ -66,3 +66,14 @@ Aplikace při zobrazení výsledků používá konzervativní heuristiky nad hos
 ## Ethical World Markdown Vault
 
 Po dokončení každého LAN skenu aplikace automaticky vytvoří český Markdown report v privátním úložišti aplikace: `ethical-world-vault/Skeny/`. Index historie je v `ethical-world-vault/INDEX.md`. Report obsahuje rozsah, datum, počet prověřených adres, seznam zařízení, otevřené porty, klasifikační indicie a omezení detekce. Vault je zatím interní offline úložiště aplikace; export/synchronizace a plnohodnotný editor Markdownu budou následovat. Odinstalace aplikace smaže její privátní data.
+
+
+## Okolní Wi-Fi sítě a připojení
+
+Karta **Wi-Fi okolí** zobrazuje SSID, BSSID, RSSI, pásmo, frekvenci, kanál, šířku kanálu, bezpečnostní schopnosti přístupového bodu a stáří výsledku. Po potvrzeném novém skenu Androidem se automaticky uloží český Markdown report do `ethical-world-vault/Skeny/` a přidá se odkaz do indexu.
+
+Tlačítko **Připojit přes Android** otevře systémové nastavení Wi-Fi. Uživatel v něm vybere konkrétní síť a zadá heslo, pokud je vyžadováno. Aplikace nezkouší hesla, neobchází zabezpečení, neprovádí deautentizaci a neukládá Wi-Fi hesla. Android ponechává výběr sítě, ověření i potvrzení připojení pod kontrolou uživatele. Uživatel smí připojovat pouze sítě, ke kterým má oprávnění.
+
+## Vizuální rozhraní
+
+Verze 0.4.0 používá tmavý grafitový vzhled, zelený akcent, kontrastní typografii a oddělený radarový přehled. Rozhraní je stále ve fázi iterace; vzhled a chování je potřeba ověřit na fyzickém telefonu s různými velikostmi displeje.
