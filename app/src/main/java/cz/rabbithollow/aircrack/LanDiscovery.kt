@@ -120,7 +120,7 @@ object LanDiscovery {
             val observations = runCatching { NetworkServiceDiscovery.scan(context) }.getOrDefault(emptyList())
             val merged = found.associateBy { it.address }.toMutableMap()
             observations
-                .filter { it.address in candidates || it.address in own }
+                .filter { it.address in candidates }
                 .forEach { observation ->
                     val previous = merged[observation.address]
                     val sourceHint = "${observation.source}: ${observation.serviceType}"
@@ -131,7 +131,7 @@ object LanDiscovery {
                     merged[observation.address] = if (previous == null) {
                         DiscoveredDevice(
                             address = observation.address,
-                            hostname = observation.advertisedName,
+                            hostname = null,
                             method = observation.source,
                             openPorts = emptyList(),
                             serviceHints = hints,
@@ -141,7 +141,7 @@ object LanDiscovery {
                         )
                     } else {
                         previous.copy(
-                            hostname = previous.hostname ?: observation.advertisedName,
+                            hostname = previous.hostname,
                             method = (previous.method.split(" + ") + observation.source).distinct().joinToString(" + "),
                             serviceHints = hints,
                             serviceTypes = types,
