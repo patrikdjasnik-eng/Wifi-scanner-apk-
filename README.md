@@ -132,3 +132,15 @@ Běžné funkce aplikace neotevírají externí aplikace ani systémový share s
 - Offline import a analýza PCAP / PCAPNG bez odesílání dat na server.
 - Interní ukládání LAN JSON/CSV exportů bez share sheetu.
 - Odstraněna navigace z aplikace do nastavení Wi-Fi a polohy; systémové oprávnění a přepnutí polohových služeb zůstává pod kontrolou Androidu.
+
+
+## Verze 0.10.0 – nový design aplikace
+
+- Nová úvodní obrazovka **Command Center** místo přímého otevření Wi-Fi skeneru.
+- Nová navigace: Přehled, Wi-Fi, LAN, BLE a Nástroje.
+- Přehledové karty pro Wi-Fi, LAN Discovery, Bluetooth Intelligence a PCAP Forensics.
+- Nový horní panel, indikátor aktivního Stealth režimu a vlastní ikona RabbitHollow.
+- Doplňkové nástroje (3D mapa, PCAP, dokumentace a privacy) jsou seskupené v samostatném pracovním hubu.
+- Zpřesněný popis Stealth Mode: potlačuje automatické reporty a změnovou historii, ale nezajišťuje anonymitu vůči síti, operátorovi, BLE skenerům ani Androidu.
+
+Tato verze mění hlavní obrazovku, navigaci a vizuální hierarchii aplikace. Funkční moduly z verze 0.9.0 zůstávají zachovány.
