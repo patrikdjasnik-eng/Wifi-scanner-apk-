@@ -22,6 +22,51 @@ object MarkdownVault {
         val ageSeconds: Long
     )
 
+
+    fun saveBluetoothScan(context: Context, devices: List<BluetoothDeviceRecord>): SavedReport {
+        val root = File(context.filesDir, "ethical-world-vault")
+        val scans = File(root, "Skeny")
+        check(scans.exists() || scans.mkdirs()) { "Nepodařilo se vytvořit adresář Markdown Vaultu." }
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.ROOT).format(Date())
+        val readable = SimpleDateFormat("dd.MM.yyyy HH:mm:ss", Locale("cs", "CZ")).format(Date())
+        val file = File(scans, "bluetooth-sken-$stamp.md")
+        val body = buildString {
+            appendLine("---")
+            appendLine("typ: bluetooth-ble-sken")
+            appendLine("datum: \"$readable\"")
+            appendLine("pocet_zarizeni: ${devices.size}")
+            appendLine("---")
+            appendLine()
+            appendLine("# Report Bluetooth Low Energy")
+            appendLine()
+            appendLine("- **Datum:** $readable")
+            appendLine("- **Zachycená zařízení:** ${devices.size}")
+            appendLine()
+            if (devices.isEmpty()) appendLine("Nebyla zachycena žádná BLE reklama.")
+            devices.forEachIndexed { index, device ->
+                appendLine("## ${index + 1}. ${device.name ?: "Zařízení bez názvu"}")
+                appendLine()
+                appendLine("- **Adresa:** ${device.address}")
+                appendLine("- **RSSI:** ${device.rssi} dBm")
+                appendLine("- **Kategorie indikovaná UUID:** ${device.deviceType}")
+                appendLine("- **Manufacturer ID:** ${device.manufacturerIds.joinToString().ifBlank { "neuvedeno" }}")
+                appendLine("- **Service UUID:** ${device.serviceUuids.joinToString().ifBlank { "neuvedeno" }}")
+                appendLine()
+            }
+            appendLine("## Omezení")
+            appendLine()
+            appendLine("Report zachycuje pouze BLE reklamní pakety dostupné Androidu. Nejde o kompletní seznam všech Bluetooth zařízení. Název, adresa a manufacturer ID jsou pouze indicie, nikoli ověřená identita. Aplikace zařízení nepáruje ani se k nim nepřipojuje.")
+        }
+        check(file.writeText(body, Charsets.UTF_8).let { file.exists() && file.length() > 0L }) {
+            "Bluetooth report se nepodařilo uložit."
+        }
+        val index = File(root, "INDEX.md")
+        val link = "- [Bluetooth BLE sken $readable](Skeny/${file.name}) — ${devices.size} zařízení"
+        val previous = if (index.exists()) index.readText(Charsets.UTF_8) else "# Ethical World – síťový vault\n\nAutomaticky vytvářené reporty ze skenování.\n\n## Historie skenů\n"
+        index.writeText(previous.trimEnd() + "\n" + link + "\n", Charsets.UTF_8)
+        return SavedReport(file, "ethical-world-vault/Skeny/${file.name}")
+    }
+
     fun saveWifiScan(context: Context, networks: List<WifiReportEntry>, confirmedFresh: Boolean): SavedReport {
         val root = File(context.filesDir, "ethical-world-vault")
         val scans = File(root, "Skeny")
