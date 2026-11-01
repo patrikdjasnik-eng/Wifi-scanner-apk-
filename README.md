@@ -90,3 +90,10 @@ Android 12+ vyžaduje oprávnění `BLUETOOTH_SCAN` a `BLUETOOTH_CONNECT`. Star�
 ## Vlastní indikátory činnosti
 
 Při Wi-Fi, LAN a BLE skenování se zobrazuje vlastní pulzující stavový panel s animovaným indikátorem, popisem aktuální činnosti a průběhovou lištou. Indikátor zobrazuje stav aplikace; systém Android může sken omezit nebo odmítnout.
+
+
+## Privacy Mode / Stealth
+
+Aplikace obsahuje volitelný režim soukromí, který je ve výchozím stavu zapnutý. Při zapnutí se nové Wi-Fi, LAN a BLE reporty neukládají do lokálního Markdown Vaultu. Již existující reporty se nemažou. Aplikace v této verzi neobsahuje reklamní ani analytické SDK a skenovací data neodesílá do vzdáleného analytického backendu. Android Auto Backup je vypnutý.
+
+Tento režim nezajišťuje anonymitu ani neviditelnost v síti. Router a další síťová zařízení mohou zaznamenat IP/MAC adresu a síťovou aktivitu; BLE vysílání okolních zařízení může být zachyceno a Android může evidovat systémové události. Pro náhodnou MAC adresu Wi-Fi použij systémové nastavení Androidu. Aplikace MAC adresy nepodvrhuje, neobchází síťové kontroly a neskrývá provoz před správcem sítě.
