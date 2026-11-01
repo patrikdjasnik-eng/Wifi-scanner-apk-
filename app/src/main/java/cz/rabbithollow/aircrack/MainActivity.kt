@@ -204,11 +204,7 @@ private fun WifiAnalyzerScreen(context: Context) {
                             Text("LIVE RADIO INTELLIGENCE", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                             Text("Spektrum v dosahu.", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
                             Text("Přehled okolních přístupových bodů, jejich zabezpečení, signálu a technických parametrů.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                AssistChip(onClick = { search = "" }, label = { Text("2,4 GHz") })
-                                AssistChip(onClick = { search = "" }, label = { Text("5 GHz") })
-                                AssistChip(onClick = { search = "" }, label = { Text("6 GHz") })
-                            }
+                            Text("PÁSMA  2,4 GHz  /  5 GHz  /  6 GHz", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Column { Text(networks.size.toString(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold); Text("záznamů", style = MaterialTheme.typography.labelSmall) }
                                 Column(horizontalAlignment = Alignment.End) { Text(lastScan, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold); Text("poslední aktualizace", style = MaterialTheme.typography.labelSmall) }
