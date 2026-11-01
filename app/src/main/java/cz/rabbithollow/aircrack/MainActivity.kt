@@ -52,8 +52,8 @@ class MainActivity : ComponentActivity() {
                     onPrimary = Color(0xFF06201E),
                     secondary = Color(0xFF8BA8FF),
                     background = Color(0xFF080B12),
-                    surface = Color(0xFF121725),
-                    surfaceVariant = Color(0xFF1B2334),
+                    surface = Color(0xFF111827),
+                    surfaceVariant = Color(0xFF1A2638),
                     onSurface = Color(0xFFF1F4FA),
                     onSurfaceVariant = Color(0xFFA5B0C4),
                     outline = Color(0xFF303B52)
@@ -61,9 +61,9 @@ class MainActivity : ComponentActivity() {
                 shapes = Shapes(
                     extraSmall = RoundedCornerShape(8.dp),
                     small = RoundedCornerShape(12.dp),
-                    medium = RoundedCornerShape(18.dp),
-                    large = RoundedCornerShape(22.dp),
-                    extraLarge = RoundedCornerShape(28.dp)
+                    medium = RoundedCornerShape(20.dp),
+                    large = RoundedCornerShape(26.dp),
+                    extraLarge = RoundedCornerShape(30.dp)
                 )
             ) { WifiAnalyzerScreen(this) }
         }
@@ -191,14 +191,37 @@ private fun WifiAnalyzerScreen(context: Context) {
     val visible = networks.filter { search.isBlank() || it.ssid.contains(search, true) || it.bssid.contains(search, true) }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Column { Text("RABBYTEHOLLOW", fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp); Text("NETWORK INTELLIGENCE  /  ANDROID", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary) } }) },
+        containerColor = Color(0xFF080B12),
+        topBar = {
+            TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF0B111D), titleContentColor = Color(0xFFF3F6FC)),
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+                        Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFF12343A)) {
+                            Text("RH", Modifier.padding(horizontal = 10.dp, vertical = 8.dp), color = Color(0xFF65E0D0), fontWeight = FontWeight.Black)
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text("RABBIT HOLLOW", fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp)
+                            Text("NETWORK INTELLIGENCE  /  ANDROID", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, letterSpacing = 1.sp)
+                        }
+                    }
+                }
+            )
+        },
         bottomBar = {
-            NavigationBar {
-                NavigationBarItem(selectedTab == 0, { selectedTab = 0 }, icon = { Text("⌁") }, label = { Text("Wi-Fi okolí") })
-                NavigationBarItem(selectedTab == 1, { selectedTab = 1 }, icon = { Text("⌖") }, label = { Text("Zařízení") })
-                NavigationBarItem(selectedTab == 2, { selectedTab = 2 }, icon = { Text("ᛒ") }, label = { Text("Bluetooth") })
-                NavigationBarItem(selectedTab == 3, { selectedTab = 3 }, icon = { Text("ⓘ") }, label = { Text("Návod") })
-                NavigationBarItem(selectedTab == 4, { selectedTab = 4 }, icon = { Text("◈") }, label = { Text("Soukromí") })
+            NavigationBar(containerColor = Color(0xFF0D1421), contentColor = Color(0xFFEAF1FA)) {
+                val navColors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = Color(0xFF071A1B),
+                    selectedTextColor = Color(0xFF65E0D0),
+                    indicatorColor = Color(0xFF65E0D0),
+                    unselectedIconColor = Color(0xFF8794A8),
+                    unselectedTextColor = Color(0xFF8794A8)
+                )
+                NavigationBarItem(selectedTab == 0, { selectedTab = 0 }, icon = { Text("⌁", fontSize = 20.sp) }, label = { Text("Wi-Fi") }, colors = navColors)
+                NavigationBarItem(selectedTab == 1, { selectedTab = 1 }, icon = { Text("⌖", fontSize = 20.sp) }, label = { Text("LAN") }, colors = navColors)
+                NavigationBarItem(selectedTab == 2, { selectedTab = 2 }, icon = { Text("ᛒ", fontSize = 20.sp) }, label = { Text("BLE") }, colors = navColors)
+                NavigationBarItem(selectedTab == 3, { selectedTab = 3 }, icon = { Text("ⓘ", fontSize = 20.sp) }, label = { Text("Návod") }, colors = navColors)
+                NavigationBarItem(selectedTab == 4, { selectedTab = 4 }, icon = { Text("◈", fontSize = 20.sp) }, label = { Text("Privacy") }, colors = navColors)
             }
         }
     ) { padding ->
@@ -207,20 +230,25 @@ private fun WifiAnalyzerScreen(context: Context) {
                 verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp)) {
                 item {
                     ElevatedCard(
-                        colors = CardDefaults.elevatedCardColors(containerColor = Color(0xFF14251F))
+                        colors = CardDefaults.elevatedCardColors(containerColor = Color(0xFF101D2C))
                     ) {
-                        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                            Text("SECURITY OPERATIONS  /  RADIO", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                            Text("Přehled bezdrátového okolí", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
-                            Text("Analyzuj dostupné přístupové body, sílu signálu a deklarované zabezpečení.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                AssistChip(onClick = {}, label = { Text("2,4 GHz") })
+                        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("FIELD INTELLIGENCE  /  01", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                                    Text("Spektrum v dosahu.", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+                                    Text("Bezdrátová situace v okolí zařízení.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                                }
+                                SignalRadar(active = scanning, modifier = Modifier.size(142.dp))
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                AssistChip(onClick = {}, label = { Text("2.4 GHz") })
                                 AssistChip(onClick = {}, label = { Text("5 GHz") })
                                 AssistChip(onClick = {}, label = { Text("6 GHz") })
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Column { Text(networks.size.toString(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold); Text("záznamů", style = MaterialTheme.typography.labelSmall) }
-                                Column(horizontalAlignment = Alignment.End) { Text(lastScan, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold); Text("poslední aktualizace", style = MaterialTheme.typography.labelSmall) }
+                                Column { Text(networks.size.toString(), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary); Text("ACCESS POINTS", style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                Column(horizontalAlignment = Alignment.End) { Text(if (scanning) "SCANNING" else lastScan, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold); Text("LAST UPDATE", style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                             }
                         }
                     }
@@ -230,7 +258,7 @@ private fun WifiAnalyzerScreen(context: Context) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("IP", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.ExtraBold)
                             Column(Modifier.weight(1f)) {
-                                Text("Lokální rozhraní", fontWeight = FontWeight.SemiBold)
+                                Text("DEVICE INTERFACE", fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = MaterialTheme.colorScheme.primary)
                                 Text(ownAddresses.sorted().firstOrNull() ?: "Adresa nedostupná", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             TextButton(onClick = { ownAddresses = LocalAddressExclusion.currentAddresses(context) }) { Text("Obnovit") }
@@ -240,7 +268,7 @@ private fun WifiAnalyzerScreen(context: Context) {
                 item {
                     ElevatedCard {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Okolní bezdrátové sítě", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            Text("Wi-Fi discovery", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.3.sp)
                             Text("Data poskytuje přímo Wi-Fi rozhraní Androidu. Bez simulovaných zařízení.")
                             Button(enabled = !scanning, modifier = Modifier.fillMaxWidth(), onClick = {
                                 if (!permitted()) {
@@ -266,7 +294,7 @@ private fun WifiAnalyzerScreen(context: Context) {
                 }
                 item { OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), label = { Text("Filtrovat SSID nebo BSSID") }, singleLine = true) }
                 item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Nalezené sítě", fontWeight = FontWeight.Bold); Text(visible.size.toString() + " / " + networks.size)
+                    Text("DETECTED ACCESS POINTS", fontWeight = FontWeight.Bold, letterSpacing = 1.sp); Text(visible.size.toString() + " / " + networks.size, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 } }
                 items(visible, key = { it.bssid + it.frequency }) { WifiCard(it, context) }
                 if (visible.isEmpty()) item { Text("Zatím žádné výsledky") }
@@ -284,6 +312,33 @@ private fun WifiAnalyzerScreen(context: Context) {
                 context.getSharedPreferences("privacy", Context.MODE_PRIVATE).edit().putBoolean("stealth_mode", it).apply()
             }
         }
+    }
+}
+
+
+@Composable
+private fun SignalRadar(active: Boolean, modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "radar-sweep")
+    val angle by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(animation = tween(if (active) 1400 else 4200, easing = LinearEasing), repeatMode = RepeatMode.Restart),
+        label = "radar-angle"
+    )
+    androidx.compose.foundation.Canvas(modifier) {
+        val center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f)
+        val radius = size.minDimension * 0.45f
+        val ringColor = Color(0xFF28515A)
+        for (factor in listOf(0.33f, 0.66f, 1f)) {
+            drawCircle(ringColor, radius * factor, center, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx()))
+        }
+        drawLine(ringColor.copy(alpha = 0.65f), androidx.compose.ui.geometry.Offset(center.x - radius, center.y), androidx.compose.ui.geometry.Offset(center.x + radius, center.y), 1.dp.toPx())
+        drawLine(ringColor.copy(alpha = 0.65f), androidx.compose.ui.geometry.Offset(center.x, center.y - radius), androidx.compose.ui.geometry.Offset(center.x, center.y + radius), 1.dp.toPx())
+        val radians = Math.toRadians(angle.toDouble())
+        val end = androidx.compose.ui.geometry.Offset(center.x + kotlin.math.cos(radians).toFloat() * radius, center.y + kotlin.math.sin(radians).toFloat() * radius)
+        drawLine(Color(0xFF65E0D0).copy(alpha = if (active) 0.95f else 0.5f), center, end, 2.dp.toPx())
+        drawCircle(Color(0xFF65E0D0), 4.dp.toPx(), center)
+        drawCircle(Color(0xFF65E0D0).copy(alpha = 0.18f), radius, center, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 7.dp.toPx()))
     }
 }
 
