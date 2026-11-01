@@ -43,25 +43,25 @@ Důležité: aktuální verze zatím neobsahuje aktivní LAN IP skener. Detekce 
 
 ## Objevování zařízení v lokální síti
 
-Na kartě **Zařízení** lze spustit test dostupnosti hostů v IPv4 podsíti aktuálního síťového připojení telefonu. Aplikace:
+Na kartě **LAN** lze spustit vícefázové zjišťování dostupných hostů v IPv4 podsíti aktuálního síťového připojení telefonu. Aplikace:
 
 - zjistí IPv4 adresu a prefix aktivního rozhraní přes Android Connectivity API;
 - automaticky vynechá vlastní IP adresy telefonu;
 - z bezpečnostních důvodů přijímá automatický rozsah pouze /24 až /30 (nejvýše 254 host adres);
-- testuje adresy souběžně s omezením počtu souběžných požadavků;\n- kombinuje systémový test dostupnosti s omezeným TCP connect ověřením běžných portů (22, 53, 80, 139, 443, 445, 554, 3389, 8080);
-- vypíše pouze hosty, u kterých systémový test dostupnosti uspěl;
+- testuje adresy souběžně s omezením počtu souběžných požadavků;\n- kombinuje systémový test dostupnosti s TCP connect sondami 36 běžných portů pro správu, sdílení, tisk, multimédia a některé mobilní služby;
+- vypíše hosty, kteří odpověděli systémovým testem dostupnosti **nebo** přijali TCP spojení na některém testovaném portu;
 - umožní zkopírovat IP adresu nalezeného zařízení.
 
 ### Důležitá omezení detekce
 
-Implementace kombinuje `InetAddress.isReachable()` s TCP connect testy vybraných běžných portů. Android negarantuje, že `isReachable()` provede čistý ICMP Echo Request; podle systému a oprávnění může použít jiný mechanismus dostupnosti. TCP odpověď potvrzuje dostupnost konkrétní služby, nikoli ICMP ping. Výsledek proto označujeme jako **detekci dostupného hostitele**, nikoli jako garantovaný ICMP ping. Firewall, izolace klientů na Wi-Fi, spánek zařízení nebo blokování echo odpovědí mohou způsobit falešně negativní výsledek. Zařízení, které neodpoví, nemusí být vypnuté.
+Implementace kombinuje `InetAddress.isReachable()` s TCP connect sondami 36 vybraných portů. Android negarantuje, že `isReachable()` provede čistý ICMP Echo Request; podle systému a oprávnění může použít jiný mechanismus dostupnosti. TCP odpověď potvrzuje dostupnost konkrétní služby, nikoli ICMP ping. Výsledek proto označujeme jako **detekci dostupného hostitele**, nikoli jako garantovaný ICMP ping. Sondy pouze navazují a ihned zavírají TCP spojení; neposílají aplikační payloady. Paralelismus je omezen zvlášť pro hosty a porty. Firewall, izolace klientů na Wi-Fi, spánek zařízení nebo blokování echo odpovědí mohou způsobit falešně negativní výsledek. Zařízení, které neodpoví, nemusí být vypnuté.
 
 Automatické prohledávání širších sítí než /24 je záměrně odmítnuto. Sken používej pouze v síti, kterou vlastníš nebo máš výslovné oprávnění spravovat.
 
 
 ## Identifikace zařízení
 
-Aplikace při zobrazení výsledků používá konzervativní heuristiky nad hostname a omezenou sadou otevřených TCP portů. Výrobce ani model nelze z IP adresy samotné spolehlivě určit. MAC/OUI identifikace a aktivní mDNS/Bonjour inventarizace zatím nejsou implementované. Zařízení připojená pouze přes Bluetooth (například některá bezdrátová sluchátka) se v IP skenu nemusí objevit vůbec.
+Aplikace při zobrazení výsledků používá konzervativní heuristiky nad hostname a otevřenými TCP porty. Zobrazuje také názvy služeb odvozené z portů a souhrnný počet možných mobilních zařízení, pokud tomu odpovídají indicie (například hostname nebo porty 5555/62078). Tyto indicie nejsou důkazem konkrétního operačního systému, výrobce ani modelu. MAC/OUI identifikace a aktivní mDNS/Bonjour inventarizace zatím nejsou implementované. Zařízení připojená pouze přes Bluetooth (například některá bezdrátová sluchátka) se v IP skenu nemusí objevit vůbec.
 
 ## Ethical World Markdown Vault
 
