@@ -48,15 +48,15 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme(
                 colorScheme = darkColorScheme(
-                    primary = Color(0xFF8CF0B5),
-                    onPrimary = Color(0xFF062316),
-                    secondary = Color(0xFF78D7E8),
-                    background = Color(0xFF080D12),
-                    surface = Color(0xFF111A22),
-                    surfaceVariant = Color(0xFF1B2833),
-                    onSurface = Color(0xFFE6F0F2),
-                    onSurfaceVariant = Color(0xFFA5B6BC),
-                    outline = Color(0xFF344650)
+                    primary = Color(0xFF65E0D0),
+                    onPrimary = Color(0xFF06201E),
+                    secondary = Color(0xFF8BA8FF),
+                    background = Color(0xFF080B12),
+                    surface = Color(0xFF121725),
+                    surfaceVariant = Color(0xFF1B2334),
+                    onSurface = Color(0xFFF1F4FA),
+                    onSurfaceVariant = Color(0xFFA5B0C4),
+                    outline = Color(0xFF303B52)
                 ),
                 shapes = Shapes(
                     extraSmall = RoundedCornerShape(8.dp),
@@ -108,6 +108,8 @@ private fun WifiAnalyzerScreen(context: Context) {
     var search by remember { mutableStateOf("") }
     var privacyMode by remember { mutableStateOf(context.getSharedPreferences("privacy", Context.MODE_PRIVATE).getBoolean("stealth_mode", true)) }
     var ownAddresses by remember { mutableStateOf(LocalAddressExclusion.currentAddresses(context)) }
+    val locationManager = remember { context.getSystemService(Context.LOCATION_SERVICE) as LocationManager }
+    var locationEnabled by remember { mutableStateOf(Build.VERSION.SDK_INT < 28 || locationManager.isLocationEnabled) }
 
     fun permitted(): Boolean {
         val location = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -151,10 +153,10 @@ private fun WifiAnalyzerScreen(context: Context) {
             message = "Wi-Fi je vypnutá. Zapni ji v nastavení telefonu."
             return
         }
-        val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-        if (Build.VERSION.SDK_INT >= 28 && !locationManager.isLocationEnabled) {
+        locationEnabled = Build.VERSION.SDK_INT < 28 || locationManager.isLocationEnabled
+        if (!locationEnabled) {
             scanning = false
-            message = "Polohové služby jsou vypnuté. Android je pro sken okolních sítí vyžaduje."
+            message = "Polohové služby jsou vypnuté. Zapni je tlačítkem níže a potom sken zopakuj."
             return
         }
         scanning = true
@@ -162,7 +164,8 @@ private fun WifiAnalyzerScreen(context: Context) {
         val started = try { manager.startScan() } catch (_: SecurityException) { false }
         if (!started) {
             scanning = false
-            message = "Android nový sken odmítl nebo omezil. Dosavadní výsledky zůstávají dostupné."
+            readResults(false)
+            message = "Android nový sken odmítl nebo omezil (často kvůli systémovému limitu). Zobrazuji případné uložené výsledky; zkus to znovu za chvíli."
         } else {
             scope.launch {
                 delay(12000)
@@ -188,7 +191,7 @@ private fun WifiAnalyzerScreen(context: Context) {
     val visible = networks.filter { search.isBlank() || it.ssid.contains(search, true) || it.bssid.contains(search, true) }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Column { Text("NETWORK SECURITY TOOLKIT", fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp); Text("NETWORK INTELLIGENCE  /  ANDROID", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary) } }) },
+        topBar = { TopAppBar(title = { Column { Text("RABBYTEHOLLOW", fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp); Text("NETWORK INTELLIGENCE  /  ANDROID", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary) } }) },
         bottomBar = {
             NavigationBar {
                 NavigationBarItem(selectedTab == 0, { selectedTab = 0 }, icon = { Text("⌁") }, label = { Text("Wi-Fi okolí") })
@@ -207,10 +210,14 @@ private fun WifiAnalyzerScreen(context: Context) {
                         colors = CardDefaults.elevatedCardColors(containerColor = Color(0xFF14251F))
                     ) {
                         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                            Text("LIVE RADIO INTELLIGENCE", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                            Text("Spektrum v dosahu.", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
-                            Text("Přehled okolních přístupových bodů, jejich zabezpečení, signálu a technických parametrů.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("PÁSMA  2,4 GHz  /  5 GHz  /  6 GHz", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                            Text("SECURITY OPERATIONS  /  RADIO", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                            Text("Přehled bezdrátového okolí", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+                            Text("Analyzuj dostupné přístupové body, sílu signálu a deklarované zabezpečení.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                AssistChip(onClick = {}, label = { Text("2,4 GHz") })
+                                AssistChip(onClick = {}, label = { Text("5 GHz") })
+                                AssistChip(onClick = {}, label = { Text("6 GHz") })
+                            }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Column { Text(networks.size.toString(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold); Text("záznamů", style = MaterialTheme.typography.labelSmall) }
                                 Column(horizontalAlignment = Alignment.End) { Text(lastScan, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold); Text("poslední aktualizace", style = MaterialTheme.typography.labelSmall) }
@@ -222,7 +229,7 @@ private fun WifiAnalyzerScreen(context: Context) {
                     ElevatedCard {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Text("Vlastní adresy zařízení", fontWeight = FontWeight.Bold)
+                                Text("Lokální rozhraní", fontWeight = FontWeight.Bold)
                                 TextButton(onClick = { ownAddresses = LocalAddressExclusion.currentAddresses(context) }) { Text("Obnovit") }
                             }
                             if (ownAddresses.isEmpty()) {
@@ -238,14 +245,13 @@ private fun WifiAnalyzerScreen(context: Context) {
                     ElevatedCard {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("Okolní bezdrátové sítě", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                            Text("Živá data z Wi-Fi API systému Android. Žádné demonstrační záznamy.")
+                            Text("Data poskytuje přímo Wi-Fi rozhraní Androidu. Bez simulovaných zařízení.")
                             Button(enabled = !scanning, modifier = Modifier.fillMaxWidth(), onClick = {
                                 if (!permitted()) {
-                                    val permissions = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION)
-                                    permissionRequest.launch(permissions.toTypedArray())
+                                    permissionRequest.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION))
                                 } else beginScan()
                             }) { Text(if (scanning) "Skenuji…" else "⌕  Skenovat okolní Wi-Fi") }
-                            if (scanning) ScanActivityIndicator("SKENOVÁNÍ WI-FI", "Naslouchám výsledkům okolních přístupových bodů…")
+                            if (scanning) ScanActivityIndicator("WI-FI DISCOVERY", "Čekám na potvrzení výsledků od systému Android…")
                             Text(message, style = MaterialTheme.typography.bodySmall)
                             Text("Poslední sken: " + lastScan, style = MaterialTheme.typography.labelSmall)
                         }
@@ -256,7 +262,7 @@ private fun WifiAnalyzerScreen(context: Context) {
                     Text("Nalezené sítě", fontWeight = FontWeight.Bold); Text(visible.size.toString() + " / " + networks.size)
                 } }
                 items(visible, key = { it.bssid + it.frequency }) { WifiCard(it, context) }
-                if (visible.isEmpty()) item { Text("Žádné výsledky. Stiskni tlačítko skenování a povol oprávnění Androidu.") }
+                if (visible.isEmpty()) item { Text("Zatím žádné výsledky") }
                 item { Text("Android omezuje četnost skenů. Skryté sítě nebo kanály nepodporované telefonem se nemusí zobrazit.", style = MaterialTheme.typography.bodySmall) }
             }
         } else if (selectedTab == 1) {
