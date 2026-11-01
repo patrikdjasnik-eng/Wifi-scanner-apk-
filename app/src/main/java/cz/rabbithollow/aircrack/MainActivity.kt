@@ -1032,7 +1032,7 @@ private fun BluetoothDeviceCard(device: BluetoothDeviceRecord, context: Context)
         }
     }
     if (open) AlertDialog(
-        onDismissRequest = { open = false },
+        onDismissRequest = { browser.disconnect(); open = false },
         title = { Text(alias.ifBlank { device.name ?: "BLE zařízení" }) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1078,6 +1078,7 @@ private fun BluetoothDeviceCard(device: BluetoothDeviceRecord, context: Context)
                 prefs.edit().putString(device.address, alias)
                     .putString(device.address + "_notes", notes)
                     .putBoolean(device.address + "_favorite", favorite).apply()
+                browser.disconnect()
                 open = false
             }) { Text("Uložit do inventáře") }
         },
