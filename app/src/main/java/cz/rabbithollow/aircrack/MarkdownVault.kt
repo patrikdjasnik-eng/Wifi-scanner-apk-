@@ -17,7 +17,7 @@ object MarkdownVault {
         val scans = File(root, "Skeny")
         check(scans.exists() || scans.mkdirs()) { "Nepodařilo se vytvořit adresář Markdown Vaultu." }
 
-        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date())
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.ROOT).format(Date())
         val readable = SimpleDateFormat("dd.MM.yyyy HH:mm:ss", Locale("cs", "CZ")).format(Date())
         val file = File(scans, "sitovy-sken-$stamp.md")
         val body = buildString {
