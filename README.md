@@ -36,18 +36,18 @@ Používej diagnostiku pouze ve vlastní síti nebo se souhlasem jejího provozo
 
 ## Vlastní IP adresy a ochrana před skenováním sebe sama
 
-Aplikace načítá IP adresy aktivního síťového spojení telefonu z Android Connectivity API a zobrazuje je v sekci **Vlastní adresy zařízení**. Modul `LocalAddressExclusion` poskytuje kontrolu `isOwnAddress()`, kterou musí LAN skener použít před zařazením každého cíle do skenovací fronty.
-
-Důležité: aktuální verze zatím neobsahuje aktivní LAN IP skener. Detekce adres je implementovaná a připravená pro jeho integraci; nelze proto tvrdit, že aplikace již nyní při LAN skenu vynechává vlastní IP. Detekce vychází z aktivního síťového spojení Androidu a může se změnit při přepnutí Wi-Fi, mobilních dat nebo VPN.
+Aplikace načítá IP adresy aktivního síťového spojení telefonu z Android Connectivity API a vynechává je z cílového rozsahu LAN skenu. Sken používá aktuální IPv4 podsíť /24 až /30 a zobrazuje výchozí bránu, pokud ji Android poskytne.
 
 
 ## Objevování zařízení v lokální síti
 
-Na kartě **Zařízení** lze spustit vícezdrojové discovery aktivní IPv4 podsítě. Aplikace slučuje výsledky podle IPv4 adresy a používá několik nezávislých metod:
+Na kartě **LAN** lze spustit rychlý nebo hluboký profil vícezdrojového discovery aktivní IPv4 podsítě. Aplikace slučuje výsledky podle IPv4 adresy a používá několik nezávislých metod:
 
 - systémový test dostupnosti přes `InetAddress.isReachable()`;
 - 36 omezených TCP connect sond běžných služeb;
-- rozpoznání aktivního TCP odmítnutí (connection refused), které může potvrdit, že hostitel odpovídá, i když na portu neběží služba;
+- rozpoznání aktivního TCP odmítnutí (connection refused), které je indicií dostupnosti hostitele;
+- reverzní DNS pro hostname, pokud je PTR záznam dostupný;
+- NetBIOS NBSTAT pro jméno Windows zařízení, pokud služba odpoví;
 - Android NSD pro mDNS / DNS-SD (například AirPlay, Google Cast, tisk, SSH, SMB, HomeKit a Matter);
 - SSDP / UPnP multicast pro síťové brány, multimediální přehrávače a další kompatibilní zařízení.
 
@@ -65,6 +65,20 @@ Klasifikace používá hostname, otevřené TCP porty a oznámené mDNS/UPnP typ
 
 Sken používej pouze v síti, kterou vlastníš nebo máš výslovné oprávnění spravovat.
 
+### Profily, inventář a export
+
+- **Rychlý profil:** menší sada běžných TCP portů pro kratší orientační sken.
+- **Hluboký profil:** rozšířená sada 36 TCP portů.
+- U nalezených zařízení lze uložit vlastní název, poznámku a příznak oblíbeného zařízení. Metadata jsou lokální v privátním úložišti aplikace.
+- Seznam lze filtrovat podle IP, hostname, NetBIOS názvu, inzerované služby nebo vlastního názvu a zobrazit pouze favority.
+- Export JSON a CSV zahrnuje adresy, dostupné názvy, služby, zdroje identifikace, časy TCP connect a vlastní inventární metadata. Export se předává přes systémový Android share sheet.
+- Historie označí zařízení jako nepozorované až po dvou po sobě jdoucích skenech. Ani pak to není důkaz, že je zařízení vypnuté.
+- Přehled topologie je logické seskupení hostů podle klasifikace, nikoli fyzická mapa sítě.
+
+### MAC/OUI omezení
+
+Android běžné aplikaci neposkytuje univerzální seznam MAC adres ostatních Wi-Fi klientů. Offline OUI databáze proto zatím není připojena k inventáři: bez skutečné MAC adresy by výrobce nebylo možné určit a aplikace ho nesmí odhadovat.
+
 
 
 ## Ethical World Markdown Vault
@@ -80,7 +94,7 @@ Tlačítko **Připojit přes Android** otevře systémové nastavení Wi-Fi. Už
 
 ## Vizuální rozhraní
 
-Verze 0.4.0 používá tmavý grafitový vzhled, zelený akcent, kontrastní typografii a oddělený radarový přehled. Rozhraní je stále ve fázi iterace; vzhled a chování je potřeba ověřit na fyzickém telefonu s různými velikostmi displeje.
+Verze 0.6.x používá tmavý navy vzhled RabbitHollow, tyrkysový akcent, kontrastní typografii a oddělený radarový přehled. Rozhraní je stále ve fázi iterace; vzhled a chování je potřeba ověřit na fyzickém telefonu s různými velikostmi displeje.
 
 
 ## Bluetooth Low Energy Intelligence
