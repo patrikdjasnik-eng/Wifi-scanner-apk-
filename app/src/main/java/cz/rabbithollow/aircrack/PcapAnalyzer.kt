@@ -182,7 +182,8 @@ object PcapAnalyzer {
         var pos = 0
         var order = ByteOrder.LITTLE_ENDIAN
         var linkType = 1
-        val interfaces = mutableListOf<Int>()
+        data class PcapInterface(val linkType: Int, val snapLength: Int)
+        val interfaces = mutableListOf<PcapInterface>()
         val acc = Accumulator("PCAPNG", data.size.toLong())
         while (pos + 12 <= data.size && acc.packets < MAX_PACKETS) {
             val typeBytes = data.copyOfRange(pos, pos + 4)
@@ -203,7 +204,7 @@ object PcapAnalyzer {
             if (u32(data, end - 4, order).toInt() != blockLength) { acc.truncated++; break }
             when (blockType) {
                 1L -> {
-                    if (blockLength >= 20) interfaces += u16(data, pos + 8, order)
+                    if (blockLength >= 20) interfaces += PcapInterface(u16(data, pos + 8, order), u32(data, pos + 12, order).toInt().coerceAtLeast(0))
                 }
                 6L -> {
                     if (blockLength >= 32) {
@@ -211,18 +212,19 @@ object PcapAnalyzer {
                         val captured = u32(data, pos + 20, order).toInt()
                         val dataStart = pos + 28
                         if (captured >= 0 && dataStart + captured <= end - 4) {
-                            acc.packet(data, dataStart, captured, interfaces.getOrElse(interfaceId) { 1 })
+                            acc.packet(data, dataStart, captured, interfaces.getOrElse(interfaceId) { PcapInterface(1, 65_535) }.linkType)
                         } else acc.truncated++
                     }
                 }
                 2L -> {
-                    if (blockLength >= 32) {
-                        val interfaceId = u32(data, pos + 8, order).toInt()
-                        val captured = u32(data, pos + 20, order).toInt()
-                        val dataStart = pos + 28
-                        if (captured >= 0 && dataStart + captured <= end - 4) {
-                            acc.packet(data, dataStart, captured, interfaces.getOrElse(interfaceId) { 1 })
-                        } else acc.truncated++
+                    if (blockLength >= 16) {
+                        val interfaceId = 0
+                        val originalLength = u32(data, pos + 8, order).toInt().coerceAtLeast(0)
+                        val iface = interfaces.getOrElse(interfaceId) { PcapInterface(1, 65_535) }
+                        val available = (end - 16).coerceAtLeast(0)
+                        val captured = minOf(originalLength, iface.snapLength, available)
+                        if (captured > 0) acc.packet(data, pos + 12, captured, iface.linkType)
+                        else if (originalLength > 0) acc.truncated++
                     }
                 }
             }
