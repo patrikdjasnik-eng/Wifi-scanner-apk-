@@ -393,7 +393,7 @@ private fun LanDevicesScreen(context: Context, modifier: Modifier = Modifier) {
                                     own = result.ownAddresses
                                     subnet = result.subnet
                                     if (context.getSharedPreferences("privacy", Context.MODE_PRIVATE).getBoolean("stealth_mode", true)) {
-                                        lastReport = null
+                                        lastReport = ""
                                         status = "Sken dokončen. Privacy Mode je aktivní; report nebyl uložen."
                                     } else {
                                         val report = MarkdownVault.saveScan(context, result)
