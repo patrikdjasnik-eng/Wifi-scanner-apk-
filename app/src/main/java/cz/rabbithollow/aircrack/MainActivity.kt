@@ -46,7 +46,6 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import kotlin.math.pow
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -94,11 +93,6 @@ private data class WifiNetwork(
         else -> "Slabý"
     }
     val signalPercent: Int get() = ((rssi + 100).coerceIn(0, 70) * 100 / 70)
-    val estimatedMeters: String get() {
-        val meters = 10.0.pow((-40.0 - rssi) / 27.0).coerceIn(0.5, 100.0)
-        return if (meters < 10) String.format(Locale.ROOT, "≈ %.1f m", meters)
-        else String.format(Locale.ROOT, "≈ %.0f m", meters)
-    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -112,6 +106,7 @@ private fun WifiAnalyzerScreen(context: Context) {
     var lastScan by remember { mutableStateOf("Zatím neproběhlo") }
     var selectedTab by remember { mutableIntStateOf(0) }
     var search by remember { mutableStateOf("") }
+    var bandFilter by remember { mutableStateOf("Vše") }
     var privacyMode by remember { mutableStateOf(context.getSharedPreferences("privacy", Context.MODE_PRIVATE).getBoolean("stealth_mode", true)) }
     var ownAddresses by remember { mutableStateOf(LocalAddressExclusion.currentAddresses(context)) }
     val locationManager = remember { context.getSystemService(Context.LOCATION_SERVICE) as LocationManager }
@@ -149,7 +144,7 @@ private fun WifiAnalyzerScreen(context: Context) {
                 resultsUpdated -> "Android oznámil nové výsledky. Nalezeno " + networks.size + " sítí."
                 else -> "Zobrazuji dostupné výsledky z mezipaměti. Nový sken nebyl systémem potvrzen."
             }
-            lastScan = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
+            if (resultsUpdated) lastScan = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
         } catch (_: SecurityException) { message = "Android zamítl přístup k výsledkům skenu." }
         scanning = false
     }
@@ -194,7 +189,10 @@ private fun WifiAnalyzerScreen(context: Context) {
         else @Suppress("DEPRECATION") context.registerReceiver(receiver, filter)
         onDispose { try { context.unregisterReceiver(receiver) } catch (_: Exception) { } }
     }
-    val visible = networks.filter { search.isBlank() || it.ssid.contains(search, true) || it.bssid.contains(search, true) }
+    val visible = networks.filter { network ->
+        (bandFilter == "Vše" || network.band == bandFilter) &&
+            (search.isBlank() || network.ssid.contains(search, true) || network.bssid.contains(search, true))
+    }
 
     Scaffold(
         containerColor = Color(0xFF080B12),
@@ -249,9 +247,10 @@ private fun WifiAnalyzerScreen(context: Context) {
                                 SignalRadar(active = scanning, modifier = Modifier.size(142.dp))
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                AssistChip(onClick = {}, label = { Text("2.4 GHz") })
-                                AssistChip(onClick = {}, label = { Text("5 GHz") })
-                                AssistChip(onClick = {}, label = { Text("6 GHz") })
+                                FilterChip(selected = bandFilter == "Vše", onClick = { bandFilter = "Vše" }, label = { Text("Vše (${networks.size})") })
+                                FilterChip(selected = bandFilter == "2,4 GHz", onClick = { bandFilter = "2,4 GHz" }, label = { Text("2,4") })
+                                FilterChip(selected = bandFilter == "5 GHz", onClick = { bandFilter = "5 GHz" }, label = { Text("5") })
+                                FilterChip(selected = bandFilter == "6 GHz", onClick = { bandFilter = "6 GHz" }, label = { Text("6") })
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Column { Text(networks.size.toString(), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary); Text("ACCESS POINTS", style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -517,11 +516,11 @@ private fun WifiCard(n: WifiNetwork, context: Context) {
             }
             HorizontalDivider()
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Column { Text("Modelový odhad vzdálenosti", style = MaterialTheme.typography.labelSmall); Text(n.estimatedMeters, fontWeight = FontWeight.Bold) }
+                Column { Text("Zabezpečení", style = MaterialTheme.typography.labelSmall); Text(security(n.capabilities), fontWeight = FontWeight.Bold) }
                 Column(horizontalAlignment = Alignment.End) { Text("Kanál / šířka", style = MaterialTheme.typography.labelSmall); Text(frequencyChannel(n.frequency) + " / " + n.channelWidth) }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(security(n.capabilities), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
+                Text("Frekvence", style = MaterialTheme.typography.labelSmall)
                 Text(n.frequency.toString() + " MHz", style = MaterialTheme.typography.labelSmall)
             }
             Text("BSSID  ${n.bssid}", style = MaterialTheme.typography.labelSmall)
