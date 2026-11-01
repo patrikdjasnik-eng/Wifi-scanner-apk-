@@ -343,12 +343,17 @@ private fun LanDevicesScreen(context: Context, modifier: Modifier = Modifier) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(device.hostname ?: "Zařízení bez názvu", fontWeight = FontWeight.SemiBold)
+                            Text(device.hostname ?: "Síťové zařízení", fontWeight = FontWeight.SemiBold)
                             Text(device.address, style = MaterialTheme.typography.bodyMedium)
                         }
                         Text("Dostupné", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                     }
                     Text(device.method, style = MaterialTheme.typography.labelSmall)
+                    Text(
+                        if (device.openPorts.isEmpty()) "Zjištěné TCP porty: žádné"
+                        else "Otevřené TCP porty: " + device.openPorts.joinToString(),
+                        style = MaterialTheme.typography.bodySmall
+                    )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = {
                             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
