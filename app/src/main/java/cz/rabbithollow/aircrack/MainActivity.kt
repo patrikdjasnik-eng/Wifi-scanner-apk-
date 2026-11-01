@@ -655,7 +655,7 @@ private fun LanDevicesScreen(context: Context, modifier: Modifier = Modifier) {
                     Text(status, style = MaterialTheme.typography.bodySmall)
                     HorizontalDivider()
                     Text("Výsledek identifikace", fontWeight = FontWeight.Bold)
-                    Text("Klasifikace vychází pouze z hostname a otevřených portů. Výrobce ani model nelze z těchto indicií spolehlivě potvrdit.", style = MaterialTheme.typography.labelSmall)
+                    Text("Klasifikace vychází z hostname, TCP portů a oznámených mDNS/UPnP služeb. Jde o indicie, nikoli garantovaný model nebo výrobce.", style = MaterialTheme.typography.labelSmall)
                     val mobileCount = devices.count { DeviceClassifier.classify(it.hostname ?: it.advertisedName, it.openPorts, it.serviceTypes).category.contains("mobilní", true) || DeviceClassifier.classify(it.hostname ?: it.advertisedName, it.openPorts, it.serviceTypes).category.contains("Android", true) }
                     Text("Možná mobilní zařízení: $mobileCount • Ostatní / neurčená: ${devices.size - mobileCount}", style = MaterialTheme.typography.bodySmall)
                     Text("Zjištěné služby: ${devices.sumOf { it.openPorts.size }} otevřených TCP portů • ${devices.sumOf { it.serviceTypes.size }} mDNS / UPnP identifikací.", style = MaterialTheme.typography.bodySmall)
@@ -689,7 +689,7 @@ private fun LanDevicesScreen(context: Context, modifier: Modifier = Modifier) {
                     Text(device.method + (device.latencyMs?.let { " • ${it} ms celkem" } ?: ""), style = MaterialTheme.typography.labelSmall)
                     if (device.serviceHints.isNotEmpty()) Text("Rozpoznané služby: " + device.serviceHints.joinToString(" • "), style = MaterialTheme.typography.bodySmall)
                     if (device.discoverySources.isNotEmpty()) Text("Zdroje identifikace: " + device.discoverySources.joinToString(" • "), style = MaterialTheme.typography.labelSmall)
-                    if (device.advertisedName != null && device.hostname != null) Text("Inzerovaný název: " + device.advertisedName, style = MaterialTheme.typography.labelSmall)
+                    if (device.advertisedName != null) Text("Inzerovaný název služby: " + device.advertisedName, style = MaterialTheme.typography.labelSmall)
                     Text(
                         if (device.openPorts.isEmpty()) "Zjištěné TCP porty: žádné"
                         else "Otevřené TCP porty: " + device.openPorts.joinToString(),
