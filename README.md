@@ -72,7 +72,7 @@ Sken používej pouze v síti, kterou vlastníš nebo máš výslovné oprávně
 - **Hluboký profil:** rozšířená sada 36 TCP portů.
 - U nalezených zařízení lze uložit vlastní název, poznámku a příznak oblíbeného zařízení. Metadata jsou lokální v privátním úložišti aplikace.
 - Seznam lze filtrovat podle IP, hostname, NetBIOS názvu, inzerované služby nebo vlastního názvu a zobrazit pouze favority.
-- Export JSON a CSV zahrnuje adresy, dostupné názvy, služby, zdroje identifikace, časy TCP connect a vlastní inventární metadata. Export se předává přes systémový Android share sheet.
+- Export JSON a CSV zahrnuje adresy, dostupné názvy, služby, zdroje identifikace, časy TCP connect a vlastní inventární metadata. Soubory se ukládají do privátní složky aplikace `files/exports/`.
 - Historie označí zařízení jako nepozorované až po dvou po sobě jdoucích skenech. Ani pak to není důkaz, že je zařízení vypnuté.
 - Přehled topologie je logické seskupení hostů podle klasifikace, nikoli fyzická mapa sítě.
 
@@ -91,7 +91,7 @@ Po dokončení každého LAN skenu aplikace automaticky vytvoří český Markdo
 
 Karta **Wi-Fi okolí** zobrazuje SSID, BSSID, RSSI, pásmo, frekvenci, kanál, šířku kanálu, bezpečnostní schopnosti přístupového bodu a stáří výsledku. Po potvrzeném novém skenu Androidem se automaticky uloží český Markdown report do `ethical-world-vault/Skeny/` a přidá se odkaz do indexu.
 
-Tlačítko **Připojit přes Android** otevře systémové nastavení Wi-Fi. Uživatel v něm vybere konkrétní síť a zadá heslo, pokud je vyžadováno. Aplikace nezkouší hesla, neobchází zabezpečení, neprovádí deautentizaci a neukládá Wi-Fi hesla. Android ponechává výběr sítě, ověření i potvrzení připojení pod kontrolou uživatele. Uživatel smí připojovat pouze sítě, ke kterým má oprávnění.
+Detail přístupového bodu a lokální inventář jsou dostupné přímo v aplikaci. Aplikace v této verzi nepřesměrovává uživatele do externí aplikace pro připojení k síti; vlastní připojení přes Android WifiNetworkSpecifier zatím není implementováno. Aplikace nezkouší hesla, neobchází zabezpečení, neprovádí deautentizaci a neukládá Wi-Fi hesla.
 
 ## Vizuální rozhraní
 
@@ -100,9 +100,9 @@ Verze 0.8.0 používá tmavý navy vzhled RabbitHollow, tyrkysový akcent, kontr
 
 ## Bluetooth Low Energy Intelligence
 
-Karta **Bluetooth** provádí časově omezené pasivní BLE skenování přes Android BluetoothLeScanner. Zobrazuje vysílaný název (pokud je přítomen), adresu, RSSI, Service UUID a Manufacturer ID. Po dokončení vytvoří český Markdown report v Ethical World Vaultu. Sken neprovádí párování, GATT připojení ani čtení dat ze zařízení.
+Karta **Bluetooth** provádí časově omezené pasivní BLE skenování přes Android BluetoothLeScanner. Zobrazuje vysílaný název (pokud je přítomen), adresu, RSSI, Service UUID a Manufacturer ID. V detailu lze uložit alias, poznámky a oblíbené zařízení, navázat uživatelem vyžádané GATT spojení, zobrazit služby a charakteristiky a číst charakteristiky označené jako READ. Aplikace automaticky nic nezapisuje ani nepáruje.
 
-BLE není totéž co kompletní Bluetooth inventář. Klasická Bluetooth zařízení bez BLE reklam, neaktivní zařízení a zařízení mimo dosah se nemusí objevit. Náhodné BLE adresy mohou komplikovat dlouhodobé sledování identity. Výrobce/model se nesmí odvozovat pouze z RSSI nebo názvu; identifikátory jsou indicie.
+GATT připojení závisí na dostupnosti zařízení, jeho oprávněních a implementaci služby; některé periferie připojení odmítnou nebo vyžadují zabezpečené párování. BLE není totéž co kompletní Bluetooth inventář. Klasická Bluetooth zařízení bez BLE reklam, neaktivní zařízení a zařízení mimo dosah se nemusí objevit. Náhodné BLE adresy mohou komplikovat dlouhodobé sledování identity. Výrobce/model se nesmí odvozovat pouze z RSSI nebo názvu; identifikátory jsou indicie.
 
 Android 12+ vyžaduje oprávnění `BLUETOOTH_SCAN` a `BLUETOOTH_CONNECT`. Starší verze Androidu používají pro BLE skenování oprávnění polohy. Uživatel musí Bluetooth zapnout v systému.
 
@@ -116,3 +116,19 @@ Při Wi-Fi, LAN a BLE skenování se zobrazuje vlastní pulzující stavový pan
 Aplikace obsahuje volitelný režim soukromí, který je ve výchozím stavu zapnutý. Při zapnutí se nové Wi-Fi, LAN a BLE reporty neukládají do lokálního Markdown Vaultu. Již existující reporty se nemažou. Aplikace v této verzi neobsahuje reklamní ani analytické SDK a skenovací data neodesílá do vzdáleného analytického backendu. Android Auto Backup je vypnutý.
 
 Tento režim nezajišťuje anonymitu ani neviditelnost v síti. Router a další síťová zařízení mohou zaznamenat IP/MAC adresu a síťovou aktivitu; BLE vysílání okolních zařízení může být zachyceno a Android může evidovat systémové události. Pro náhodnou MAC adresu Wi-Fi použij systémové nastavení Androidu. Aplikace MAC adresy nepodvrhuje, neobchází síťové kontroly a neskrývá provoz před správcem sítě.
+
+
+## Offline PCAP / PCAPNG forenzní analýza (0.9.0)
+
+Na kartě **PCAP** lze vybrat soubor PCAP nebo PCAPNG a analyzovat jej lokálně. Parser podporuje klasický PCAP v little/big endian variantě a PCAPNG bloky Section Header, Interface Description, Enhanced Packet a Simple Packet. Analýza zobrazuje počet paketů, IPv4/IPv6, TCP/UDP/ICMP/ARP, nejaktivnější koncové body a nejčastější porty. Zpracování je omezeno na 64 MiB vstup a 250 000 paketů. Zpracovávají se síťové hlavičky a metadata, nikoli aplikační payloady. Výsledek není automatická detekce malwaru ani úplná rekonstrukce relací.
+
+## Interní ovládání a lokální data
+
+Běžné funkce aplikace neotevírají externí aplikace ani systémový share sheet. Wi-Fi a BLE mají interní detail a lokální inventář. LAN exporty se ukládají do privátní složky aplikace. Import PCAP využívá systémový výběr souboru Androidu, protože přístup k uživatelem zvolenému souboru vyžaduje systémový grant URI; samotná analýza i výsledky zůstávají v aplikaci. Android může stále zobrazit vlastní dialog oprávnění. Polohové služby musí uživatel povolit v systémovém panelu Androidu.
+
+## Změny 0.9.0
+
+- Interní BLE GATT prohlížeč: připojení k vybranému BLE zařízení, přehled služeb a charakteristik, explicitní čtení READ hodnot.
+- Offline import a analýza PCAP / PCAPNG bez odesílání dat na server.
+- Interní ukládání LAN JSON/CSV exportů bez share sheetu.
+- Odstraněna navigace z aplikace do nastavení Wi-Fi a polohy; systémové oprávnění a přepnutí polohových služeb zůstává pod kontrolou Androidu.
