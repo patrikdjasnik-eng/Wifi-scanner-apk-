@@ -97,7 +97,7 @@ object LanDiscovery {
         // Jde pouze o TCP connect test; neodesílají se aplikační payloady.
         val ports = listOf(
             22, 53, 80, 139, 443, 445, 515, 554, 631, 1883, 2049,
-            3389, 8008, 8009, 8080, 8554, 8883, 9100, 5683, 8060
+            3389, 8008, 8009, 8080, 8554, 8883, 9100, 8060
         ).filter { port ->
                 runCatching {
                     Socket().use { socket ->
