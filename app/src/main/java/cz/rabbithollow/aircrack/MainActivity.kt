@@ -21,6 +21,12 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.PathEffect
+
 import androidx.compose.animation.core.*
 import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.lazy.LazyColumn
@@ -222,6 +228,7 @@ private fun WifiAnalyzerScreen(context: Context) {
                 NavigationBarItem(selectedTab == 2, { selectedTab = 2 }, icon = { Text("ᛒ", fontSize = 20.sp) }, label = { Text("BLE") }, colors = navColors)
                 NavigationBarItem(selectedTab == 3, { selectedTab = 3 }, icon = { Text("ⓘ", fontSize = 20.sp) }, label = { Text("Návod") }, colors = navColors)
                 NavigationBarItem(selectedTab == 4, { selectedTab = 4 }, icon = { Text("◈", fontSize = 20.sp) }, label = { Text("Privacy") }, colors = navColors)
+                NavigationBarItem(selectedTab == 5, { selectedTab = 5 }, icon = { Text("◉", fontSize = 20.sp) }, label = { Text("3D mapa") }, colors = navColors)
             }
         }
     ) { padding ->
@@ -306,15 +313,166 @@ private fun WifiAnalyzerScreen(context: Context) {
             BluetoothScreen(context, Modifier.fillMaxSize().padding(padding).padding(16.dp))
         } else if (selectedTab == 3) {
             Guide(Modifier.fillMaxSize().padding(padding).padding(16.dp))
-        } else {
+        } else if (selectedTab == 4) {
             PrivacySettingsScreen(Modifier.fillMaxSize().padding(padding).padding(16.dp), privacyMode) {
                 privacyMode = it
                 context.getSharedPreferences("privacy", Context.MODE_PRIVATE).edit().putBoolean("stealth_mode", it).apply()
             }
+        } else {
+            NetworkModel3DScreen(networks, Modifier.fillMaxSize().padding(padding))
         }
     }
 }
 
+
+
+@Composable
+private fun NetworkModel3DScreen(networks: List<WifiNetwork>, modifier: Modifier = Modifier) {
+    var yaw by remember { mutableFloatStateOf(-0.45f) }
+    var pitch by remember { mutableFloatStateOf(0.32f) }
+    var zoom by remember { mutableFloatStateOf(1f) }
+    var selected by remember { mutableIntStateOf(-1) }
+    val accent = Color(0xFF67DDF2)
+    val nodes = remember(networks) {
+        networks.take(18).mapIndexed { index, network ->
+            val angle = index * 2.3999632
+            val ring = 0.48f + (index % 3) * 0.13f
+            val height = (((index * 37) % 11) - 5) / 12f
+            Triple(network, kotlin.math.cos(angle).toFloat() * ring, height).let {
+                Triple(it.first, it.second, kotlin.math.sin(angle).toFloat() * ring)
+            }
+        }
+    }
+
+    LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+        item {
+            ElevatedCard(colors = CardDefaults.elevatedCardColors(containerColor = Color(0xFF101D2C))) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("NETWORK SPATIAL VIEW  /  3D", color = accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                    Text("Prostorová mapa okolí", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+                    Text("Interaktivní 3D projekce skutečně nalezených přístupových bodů Wi-Fi. Nejde o mapu připojených klientů.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        item {
+            ElevatedCard(colors = CardDefaults.elevatedCardColors(containerColor = Color(0xFF0B1422))) {
+                Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.foundation.Canvas(
+                        Modifier.fillMaxWidth().height(330.dp)
+                            .pointerInput(Unit) {
+                                detectTransformGestures { _, pan, gestureZoom, _ ->
+                                    yaw += pan.x * 0.008f
+                                    pitch = (pitch + pan.y * 0.006f).coerceIn(-1.15f, 1.15f)
+                                    zoom = (zoom * gestureZoom).coerceIn(0.65f, 1.8f)
+                                }
+                            }
+                    ) {
+                        val center = Offset(size.width / 2f, size.height / 2f)
+                        val baseRadius = size.minDimension * 0.34f * zoom
+                        fun project(x: Float, y: Float, z: Float): Pair<Offset, Float> {
+                            val cy = kotlin.math.cos(yaw); val sy = kotlin.math.sin(yaw)
+                            val cp = kotlin.math.cos(pitch); val sp = kotlin.math.sin(pitch)
+                            val rx = x * cy - z * sy
+                            val rz = x * sy + z * cy
+                            val ry = y * cp - rz * sp
+                            val depth = y * sp + rz * cp
+                            val perspective = 1f / (1f + depth * 0.30f)
+                            return Offset(center.x + rx * baseRadius * perspective, center.y + ry * baseRadius * perspective) to perspective
+                        }
+                        val grid = Color(0xFF234456)
+                        for (ring in 1..3) {
+                            val r = ring / 3f
+                            val points = (0..96).map { i ->
+                                val a = i * Math.PI * 2 / 96
+                                project(kotlin.math.cos(a).toFloat() * r, 0f, kotlin.math.sin(a).toFloat() * r).first
+                            }
+                            for (i in 0 until points.lastIndex) drawLine(grid.copy(alpha = 0.72f), points[i], points[i + 1], 1.dp.toPx())
+                        }
+                        for (longitude in 0 until 6) {
+                            val a = longitude * Math.PI / 6
+                            val points = (0..48).map { i ->
+                                val p = -Math.PI / 2 + i * Math.PI / 48
+                                project((kotlin.math.cos(p) * kotlin.math.cos(a)).toFloat(), kotlin.math.sin(p).toFloat(), (kotlin.math.cos(p) * kotlin.math.sin(a)).toFloat()).first
+                            }
+                            for (i in 0 until points.lastIndex) drawLine(grid.copy(alpha = 0.5f), points[i], points[i + 1], 1.dp.toPx())
+                        }
+                        val origin = project(0f, 0f, 0f).first
+                        drawCircle(Color(0xFF8BA8FF).copy(alpha = 0.12f), baseRadius * 0.16f, origin)
+                        drawCircle(Color(0xFF8BA8FF), 7.dp.toPx(), origin)
+                        drawCircle(Color.White, 2.dp.toPx(), origin)
+                        nodes.forEachIndexed { index, item ->
+                            val angle = index * 2.3999632
+                            val radius = 0.48f + (index % 3) * 0.13f
+                            val x = kotlin.math.cos(angle).toFloat() * radius
+                            val z = kotlin.math.sin(angle).toFloat() * radius
+                            val y = (((index * 37) % 11) - 5) / 12f
+                            val (point, perspective) = project(x, y, z)
+                            val nodeColor = when {
+                                item.first.rssi >= -60 -> Color(0xFF65E0D0)
+                                item.first.rssi >= -75 -> Color(0xFF8BA8FF)
+                                else -> Color(0xFFFFB86B)
+                            }
+                            drawLine(nodeColor.copy(alpha = 0.24f), origin, point, 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 7f)))
+                            drawCircle(nodeColor.copy(alpha = 0.16f), (13.dp.toPx() * perspective), point)
+                            drawCircle(nodeColor, (4.5.dp.toPx() * perspective), point)
+                            if (selected == index) drawCircle(Color.White, 9.dp.toPx(), point, style = Stroke(1.5.dp.toPx()))
+                        }
+                        drawCircle(accent.copy(alpha = 0.7f), baseRadius * 1.04f, center, style = Stroke(1.dp.toPx()))
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("PŘETAŽENÍM OTÁČÍŠ  •  GESTEM MĚNÍŠ ZOOM", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        TextButton(onClick = { yaw = -0.45f; pitch = 0.32f; zoom = 1f; selected = -1 }) { Text("Reset") }
+                    }
+                }
+            }
+        }
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ElevatedCard(Modifier.weight(1f)) { Column(Modifier.padding(14.dp)) {
+                    Text(networks.size.toString(), style = MaterialTheme.typography.headlineMedium, color = accent, fontWeight = FontWeight.Bold)
+                    Text("Nalezené AP", style = MaterialTheme.typography.labelSmall)
+                } }
+                ElevatedCard(Modifier.weight(1f)) { Column(Modifier.padding(14.dp)) {
+                    Text(networks.count { it.rssi >= -67 }.toString(), style = MaterialTheme.typography.headlineMedium, color = Color(0xFF65E0D0), fontWeight = FontWeight.Bold)
+                    Text("Silný signál", style = MaterialTheme.typography.labelSmall)
+                } }
+                ElevatedCard(Modifier.weight(1f)) { Column(Modifier.padding(14.dp)) {
+                    Text(networks.map { it.band }.distinct().size.toString(), style = MaterialTheme.typography.headlineMedium, color = Color(0xFF8BA8FF), fontWeight = FontWeight.Bold)
+                    Text("Pásma", style = MaterialTheme.typography.labelSmall)
+                } }
+            }
+        }
+        item {
+            Text("OKOLNÍ PŘÍSTUPOVÉ BODY", fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = accent)
+        }
+        if (networks.isEmpty()) {
+            item {
+                ElevatedCard { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Model zatím nemá živá data", fontWeight = FontWeight.Bold)
+                    Text("Nejdřív spusť Wi-Fi sken. 3D scéna zobrazí pouze přístupové body skutečně vrácené systémem Android.", style = MaterialTheme.typography.bodySmall)
+                } }
+            }
+        } else {
+            items(networks.take(18), key = { it.bssid + it.frequency }) { network ->
+                ElevatedCard {
+                    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Surface(shape = RoundedCornerShape(10.dp), color = Color(0xFF173244)) {
+                            Text("AP", Modifier.padding(horizontal = 10.dp, vertical = 9.dp), color = accent, fontWeight = FontWeight.Bold)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(network.ssid, fontWeight = FontWeight.SemiBold)
+                            Text("${network.band}  •  CH ${frequencyChannel(network.frequency)}  •  ${network.bssid}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Text("${network.rssi} dBm", fontWeight = FontWeight.Bold, color = if (network.rssi >= -67) Color(0xFF65E0D0) else Color(0xFF8BA8FF))
+                    }
+                }
+            }
+        }
+        item {
+            Text("Poznámka: poloha bodů v prostoru je vizualizační rozmístění, nikoli skutečné fyzické souřadnice AP. RSSI je měřená hodnota; vzdálenost a poloha se z ní spolehlivě určit nedají.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
 
 @Composable
 private fun SignalRadar(active: Boolean, modifier: Modifier = Modifier) {
