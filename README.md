@@ -39,3 +39,21 @@ Používej diagnostiku pouze ve vlastní síti nebo se souhlasem jejího provozo
 Aplikace načítá IP adresy aktivního síťového spojení telefonu z Android Connectivity API a zobrazuje je v sekci **Vlastní adresy zařízení**. Modul `LocalAddressExclusion` poskytuje kontrolu `isOwnAddress()`, kterou musí LAN skener použít před zařazením každého cíle do skenovací fronty.
 
 Důležité: aktuální verze zatím neobsahuje aktivní LAN IP skener. Detekce adres je implementovaná a připravená pro jeho integraci; nelze proto tvrdit, že aplikace již nyní při LAN skenu vynechává vlastní IP. Detekce vychází z aktivního síťového spojení Androidu a může se změnit při přepnutí Wi-Fi, mobilních dat nebo VPN.
+
+
+## Objevování zařízení v lokální síti
+
+Na kartě **Zařízení** lze spustit test dostupnosti hostů v IPv4 podsíti aktuálního síťového připojení telefonu. Aplikace:
+
+- zjistí IPv4 adresu a prefix aktivního rozhraní přes Android Connectivity API;
+- automaticky vynechá vlastní IP adresy telefonu;
+- z bezpečnostních důvodů přijímá automatický rozsah pouze /24 až /30 (nejvýše 254 host adres);
+- testuje adresy souběžně s omezením počtu souběžných požadavků;
+- vypíše pouze hosty, u kterých systémový test dostupnosti uspěl;
+- umožní zkopírovat IP adresu nalezeného zařízení.
+
+### Důležitá omezení detekce
+
+Implementace používá `InetAddress.isReachable()`. Android negarantuje, že tato metoda provede čistý ICMP Echo Request; podle systému a oprávnění může použít jiný mechanismus dostupnosti. Výsledek proto označujeme jako **test dostupnosti**, nikoli jako garantovaný ICMP ping. Firewall, izolace klientů na Wi-Fi, spánek zařízení nebo blokování echo odpovědí mohou způsobit falešně negativní výsledek. Zařízení, které neodpoví, nemusí být vypnuté.
+
+Automatické prohledávání širších sítí než /24 je záměrně odmítnuto. Sken používej pouze v síti, kterou vlastníš nebo máš výslovné oprávnění spravovat.
