@@ -596,7 +596,7 @@ private fun LanDevicesScreen(context: Context, modifier: Modifier = Modifier) {
             ElevatedCard {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Objevování zařízení v síti", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text("Test dostupnosti hostů v lokální podsíti. Zobrazí se pouze zařízení, která odpoví.")
+                    Text("Vícefázové discovery aktivní IPv4 podsítě: systémový test dostupnosti a souběžné TCP sondy běžných síťových služeb. Neodesílají se aplikační payloady.")
                     Text("Vlastní IP: " + (own.sorted().joinToString() .ifBlank { "nezjištěna" }), style = MaterialTheme.typography.bodySmall)
                     Text("Rozsah: " + subnet, style = MaterialTheme.typography.bodySmall)
                     Button(
@@ -654,7 +654,7 @@ private fun LanDevicesScreen(context: Context, modifier: Modifier = Modifier) {
                     } else if (scanning) LinearProgressIndicator(Modifier.fillMaxWidth())
                     Text(status, style = MaterialTheme.typography.bodySmall)
                     HorizontalDivider()
-                    Text("Ethical World Markdown Vault", fontWeight = FontWeight.Bold)
+                    Text("Výsledek identifikace", fontWeight = FontWeight.Bold)\n                    Text("Klasifikace vychází pouze z hostname a otevřených portů. Výrobce ani model nelze z těchto indicií spolehlivě potvrdit.", style = MaterialTheme.typography.labelSmall)\n                    val mobileCount = devices.count { DeviceClassifier.classify(it.hostname, it.openPorts).category.contains("mobilní", true) || DeviceClassifier.classify(it.hostname, it.openPorts).category.contains("Android", true) }\n                    Text("Možná mobilní zařízení: $mobileCount • Ostatní / neurčená: ${devices.size - mobileCount}", style = MaterialTheme.typography.bodySmall)\n                    Text("Zjištěné služby: ${devices.sumOf { it.openPorts.size }} otevřených TCP portů napříč nalezenými hosty.", style = MaterialTheme.typography.bodySmall)\n                    Text("Ethical World Markdown Vault", fontWeight = FontWeight.Bold)
                     Text("Poslední report: " + lastReport, style = MaterialTheme.typography.bodySmall)
                     Text("Reporty se ukládají automaticky po každém dokončeném skenu do privátního úložiště aplikace.", style = MaterialTheme.typography.labelSmall)
                 }
@@ -681,7 +681,7 @@ private fun LanDevicesScreen(context: Context, modifier: Modifier = Modifier) {
                     Text("Výrobce: " + identity.vendor + " • " + identity.confidence + " jistota", style = MaterialTheme.typography.bodySmall)
                     Text("Identifikace: " + identity.model, style = MaterialTheme.typography.bodySmall)
                     Text(identity.evidence.joinToString(" "), style = MaterialTheme.typography.labelSmall)
-                    Text(device.method, style = MaterialTheme.typography.labelSmall)
+                    Text(device.method + (device.latencyMs?.let { " • ${it} ms celkem" } ?: ""), style = MaterialTheme.typography.labelSmall)\n                    if (device.serviceHints.isNotEmpty()) Text("Rozpoznané služby: " + device.serviceHints.joinToString(" • "), style = MaterialTheme.typography.bodySmall)
                     Text(
                         if (device.openPorts.isEmpty()) "Zjištěné TCP porty: žádné"
                         else "Otevřené TCP porty: " + device.openPorts.joinToString(),
@@ -698,7 +698,7 @@ private fun LanDevicesScreen(context: Context, modifier: Modifier = Modifier) {
         }
         item {
             Text(
-                "Poznámka: Android InetAddress.isReachable() používá systémový test dostupnosti; nemusí jít o čistý ICMP ping. Zařízení, která blokují testy dostupnosti, se nemusí zobrazit. Sken je omezen na aktivní IPv4 podsíť /24 až /30 a vynechává vlastní IP telefonu.",
+                "Poznámka: InetAddress.isReachable() není zárukou čistého ICMP pingu. Zařízení blokující ICMP se přesto mohou objevit díky TCP connect sondám; zařízení bez odpovídajících služeb mohou zůstat skrytá. Porty samy o sobě nepotvrzují výrobce ani model. Android neposkytuje běžné aplikaci seznam klientů routeru ani spolehlivou MAC/IMEI identifikaci. Sken je omezen na aktivní IPv4 podsíť /24 až /30 a vynechává vlastní IP telefonu.",
                 style = MaterialTheme.typography.bodySmall
             )
         }
