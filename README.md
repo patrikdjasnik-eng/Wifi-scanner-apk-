@@ -77,3 +77,16 @@ Tlačítko **Připojit přes Android** otevře systémové nastavení Wi-Fi. Už
 ## Vizuální rozhraní
 
 Verze 0.4.0 používá tmavý grafitový vzhled, zelený akcent, kontrastní typografii a oddělený radarový přehled. Rozhraní je stále ve fázi iterace; vzhled a chování je potřeba ověřit na fyzickém telefonu s různými velikostmi displeje.
+
+
+## Bluetooth Low Energy Intelligence
+
+Karta **Bluetooth** provádí časově omezené pasivní BLE skenování přes Android BluetoothLeScanner. Zobrazuje vysílaný název (pokud je přítomen), adresu, RSSI, Service UUID a Manufacturer ID. Po dokončení vytvoří český Markdown report v Ethical World Vaultu. Sken neprovádí párování, GATT připojení ani čtení dat ze zařízení.
+
+BLE není totéž co kompletní Bluetooth inventář. Klasická Bluetooth zařízení bez BLE reklam, neaktivní zařízení a zařízení mimo dosah se nemusí objevit. Náhodné BLE adresy mohou komplikovat dlouhodobé sledování identity. Výrobce/model se nesmí odvozovat pouze z RSSI nebo názvu; identifikátory jsou indicie.
+
+Android 12+ vyžaduje oprávnění `BLUETOOTH_SCAN` a `BLUETOOTH_CONNECT`. Starší verze Androidu používají pro BLE skenování oprávnění polohy. Uživatel musí Bluetooth zapnout v systému.
+
+## Vlastní indikátory činnosti
+
+Při Wi-Fi, LAN a BLE skenování se zobrazuje vlastní pulzující stavový panel s animovaným indikátorem, popisem aktuální činnosti a průběhovou lištou. Indikátor zobrazuje stav aplikace; systém Android může sken omezit nebo odmítnout.
