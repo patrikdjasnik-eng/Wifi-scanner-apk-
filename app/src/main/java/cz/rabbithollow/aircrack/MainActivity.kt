@@ -250,7 +250,18 @@ private fun WifiAnalyzerScreen(context: Context) {
                                 if (!permitted()) {
                                     permissionRequest.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION))
                                 } else beginScan()
-                            }) { Text(if (scanning) "Skenuji…" else "⌕  Skenovat okolní Wi-Fi") }
+                            }) { Text(if (scanning) "Probíhá skenování…" else "⌕  Spustit Wi-Fi sken") }
+                            if (!locationEnabled) {
+                                Surface(color = Color(0xFF3A2B20), shape = RoundedCornerShape(14.dp)) {
+                                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text("Je potřeba zapnout polohové služby", color = Color(0xFFFFC58A), fontWeight = FontWeight.Bold)
+                                        Text("Android bez nich neposkytne seznam okolních Wi-Fi sítí. Aplikace polohu nepoužívá k určování tvé pozice.", style = MaterialTheme.typography.bodySmall)
+                                        OutlinedButton(onClick = {
+                                            runCatching { context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                                        }) { Text("Otevřít nastavení polohy") }
+                                    }
+                                }
+                            }
                             if (scanning) ScanActivityIndicator("WI-FI DISCOVERY", "Čekám na potvrzení výsledků od systému Android…")
                             Text(message, style = MaterialTheme.typography.bodySmall)
                             Text("Poslední sken: " + lastScan, style = MaterialTheme.typography.labelSmall)
