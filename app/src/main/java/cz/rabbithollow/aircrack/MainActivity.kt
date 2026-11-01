@@ -875,6 +875,22 @@ private fun LanDevicesScreen(context: Context, modifier: Modifier = Modifier) {
                         else "Otevřené TCP porty: " + device.openPorts.joinToString(),
                         style = MaterialTheme.typography.bodySmall
                     )
+                    val auditFindings = NetworkSecurityAudit.analyze(device)
+                    Text("SECURITY AUDIT • ${auditFindings.size} nálezů", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    auditFindings.forEach { finding ->
+                        val findingColor = when (finding.severity) {
+                            AuditSeverity.HIGH -> Color(0xFFFF7777)
+                            AuditSeverity.WARNING -> Color(0xFFFFC477)
+                            AuditSeverity.INFO -> MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                        ElevatedCard {
+                            Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(finding.severity.name + " • " + finding.title, color = findingColor, fontWeight = FontWeight.Bold)
+                                Text(finding.evidence, style = MaterialTheme.typography.labelSmall)
+                                Text(finding.recommendation, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
                     OutlinedTextField(value = alias, onValueChange = { alias = it.take(80) }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Vlastní název zařízení") })
                     OutlinedTextField(value = notes, onValueChange = { notes = it.take(500) }, modifier = Modifier.fillMaxWidth(), minLines = 1, maxLines = 3, label = { Text("Poznámka k zařízení") })
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
