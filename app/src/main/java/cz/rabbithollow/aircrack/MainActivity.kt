@@ -282,7 +282,8 @@ private fun LanDevicesScreen(context: Context, modifier: Modifier = Modifier) {
     var total by remember { mutableIntStateOf(0) }
     var subnet by remember { mutableStateOf("Zatím nezjištěna") }
     var own by remember { mutableStateOf<Set<String>>(LocalAddressExclusion.currentAddresses(context)) }
-    var status by remember { mutableStateOf("Skenuje se pouze aktivní lokální IPv4 podsíť. Vlastní IP telefonu je vynechána.") }\n    var lastReport by remember { mutableStateOf("Zatím nebyl vytvořen žádný report.") }
+    var status by remember { mutableStateOf("Skenuje se pouze aktivní lokální IPv4 podsíť. Vlastní IP telefonu je vynechána.") }
+    var lastReport by remember { mutableStateOf("Zatím nebyl vytvořen žádný report.") }
 
     LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
