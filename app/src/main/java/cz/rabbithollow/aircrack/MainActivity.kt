@@ -21,6 +21,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.Offset
@@ -889,19 +891,34 @@ private fun BluetoothDeviceCard(device: BluetoothDeviceRecord, context: Context)
     var alias by remember(device.address) { mutableStateOf(prefs.getString(device.address, "") ?: "") }
     var notes by remember(device.address) { mutableStateOf(prefs.getString(device.address + "_notes", "") ?: "") }
     var favorite by remember(device.address) { mutableStateOf(prefs.getBoolean(device.address + "_favorite", false)) }
+    var gattState by remember(device.address) { mutableStateOf("Nepřipojeno") }
+    var characteristics by remember(device.address) { mutableStateOf<List<GattCharacteristicInfo>>(emptyList()) }
+    var values by remember(device.address) { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var gattError by remember(device.address) { mutableStateOf("") }
+    val browser = remember(device.address) {
+        BluetoothGattBrowser(
+            context = context,
+            onState = { gattState = it },
+            onCharacteristics = { characteristics = it },
+            onValue = { service, characteristic, value -> values = values + ("$service|$characteristic" to value) },
+            onError = { gattError = it }
+        )
+    }
+    DisposableEffect(browser) { onDispose { browser.close() } }
+
     ElevatedCard(onClick = { open = true }) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(alias.ifBlank { device.name ?: "Zařízení bez vysílaného názvu" }, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
             Text(device.address)
             Text(device.deviceType + " • " + device.rssi + " dBm")
-            TextButton(onClick = { open = true }) { Text("Detail a inventář") }
+            TextButton(onClick = { open = true }) { Text("Detail, GATT a inventář") }
         }
     }
     if (open) AlertDialog(
         onDismissRequest = { open = false },
         title = { Text(alias.ifBlank { device.name ?: "BLE zařízení" }) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Adresa: " + device.address)
                 Text("Typ: " + device.deviceType + " • RSSI " + device.rssi + " dBm")
                 Text("Service UUID: " + device.serviceUuids.joinToString().ifBlank { "neohlášeny" })
@@ -912,7 +929,31 @@ private fun BluetoothDeviceCard(device: BluetoothDeviceRecord, context: Context)
                     Checkbox(checked = favorite, onCheckedChange = { favorite = it })
                     Text("Oblíbené zařízení")
                 }
-                Text("BLE reklama je pasivní pozorování; GATT služby vyžadují samostatné připojení a oprávnění.", style = MaterialTheme.typography.labelSmall)
+                HorizontalDivider()
+                Text("BLE GATT průzkum", fontWeight = FontWeight.Bold)
+                Text(gattState, style = MaterialTheme.typography.bodySmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = {
+                        gattError = ""
+                        if (BluetoothDiscovery.hasPermissions(context)) browser.connect(device.address)
+                        else gattError = "Nejdříve povol Bluetooth oprávnění při spuštění BLE skenu."
+                    }) { Text("Připojit") }
+                    OutlinedButton(onClick = { browser.disconnect() }) { Text("Odpojit") }
+                }
+                if (gattError.isNotBlank()) Text(gattError, color = MaterialTheme.colorScheme.error)
+                if (characteristics.isEmpty()) Text("Po připojení se zde zobrazí služby a charakteristiky, které zařízení zpřístupní.")
+                characteristics.forEach { item ->
+                    ElevatedCard {
+                        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(item.uuid, fontWeight = FontWeight.SemiBold)
+                            Text("Služba: " + item.serviceUuid, style = MaterialTheme.typography.labelSmall)
+                            Text(item.properties, style = MaterialTheme.typography.labelSmall)
+                            values[item.serviceUuid + "|" + item.uuid]?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                            if (item.readable) TextButton(onClick = { browser.read(item.serviceUuid, item.uuid) }) { Text("Číst hodnotu") }
+                        }
+                    }
+                }
+                Text("Prohlížeč provádí pouze explicitně vyžádané čtení. Nezapisuje hodnoty, nemění konfiguraci a nepáruje zařízení.", style = MaterialTheme.typography.labelSmall)
             }
         },
         confirmButton = {
@@ -923,7 +964,7 @@ private fun BluetoothDeviceCard(device: BluetoothDeviceRecord, context: Context)
                 open = false
             }) { Text("Uložit do inventáře") }
         },
-        dismissButton = { TextButton(onClick = { open = false }) { Text("Zavřít") } }
+        dismissButton = { TextButton(onClick = { browser.disconnect(); open = false }) { Text("Zavřít") } }
     )
 }
 
