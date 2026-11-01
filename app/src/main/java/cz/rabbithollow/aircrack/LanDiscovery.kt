@@ -38,7 +38,8 @@ data class LanScanResult(
     val subnet: String,
     val ownAddresses: Set<String>,
     val devices: List<DiscoveredDevice>,
-    val checkedHosts: Int
+    val checkedHosts: Int,
+    val gatewayAddress: String? = null
 )
 
 /**
@@ -109,6 +110,8 @@ object LanDiscovery {
             require(candidates.size in 1..254) { "Rozsah obsahuje příliš mnoho adres pro bezpečný automatický sken." }
 
             val subnet = "${number(networkNumber)}/$prefix"
+            val gateway = properties.routes.firstOrNull { it.isDefaultRoute }?.gateway
+                ?.takeIf { it is Inet4Address }?.hostAddress
             val hostSemaphore = Semaphore(MAX_PARALLEL_HOSTS)
             val portSemaphore = Semaphore(MAX_PARALLEL_PORTS)
             val selectedPorts = if (profile == LanScanProfile.DEEP) portsToCheck else quickPorts
@@ -161,7 +164,7 @@ object LanDiscovery {
                     }
                 }
             val enriched = NetworkEnrichment.enrich(merged.values.sortedBy { it.address })
-            LanScanResult(subnet, own, enriched, candidates.size)
+            LanScanResult(subnet, own, enriched, candidates.size, gateway)
         }
 
     private suspend fun probe(address: String, portSemaphore: Semaphore, ports: List<Int>): DiscoveredDevice? = coroutineScope {
