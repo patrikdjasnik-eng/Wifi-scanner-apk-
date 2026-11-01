@@ -13,11 +13,14 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.net.Inet4Address
 import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.Socket
 
 data class DiscoveredDevice(
     val address: String,
     val hostname: String?,
-    val method: String
+    val method: String,
+    val openPorts: List<Int>
 )
 
 data class LanScanResult(
@@ -88,15 +91,24 @@ object LanDiscovery {
         }
 
     private fun probe(address: String): DiscoveredDevice? {
-        return try {
-            val target = InetAddress.getByName(address)
-            if (!target.isReachable(700)) return null
-            val hostname = runCatching { target.canonicalHostName }
-                .getOrNull()?.takeIf { it != address }
-            DiscoveredDevice(address, hostname, "Odpověď na test dostupnosti Androidu")
-        } catch (_: Exception) {
-            null
+        val target = try { InetAddress.getByName(address) } catch (_: Exception) { return null }
+        val reachable = runCatching { target.isReachable(450) }.getOrDefault(false)
+        val ports = listOf(22, 53, 80, 139, 443, 445, 554, 3389, 8080)
+            .filter { port ->
+                runCatching {
+                    Socket().use { socket ->
+                        socket.connect(InetSocketAddress(address, port), 250)
+                        true
+                    }
+                }.getOrDefault(false)
+            }
+        if (!reachable && ports.isEmpty()) return null
+        val method = when {
+            reachable && ports.isNotEmpty() -> "Test dostupnosti + odpověď TCP"
+            reachable -> "Odpověď na systémový test dostupnosti"
+            else -> "Odpověď TCP na portu/portech"
         }
+        return DiscoveredDevice(address, null, method, ports)
     }
 
     private fun number(value: Long): String =
