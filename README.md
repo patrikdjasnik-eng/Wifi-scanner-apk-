@@ -65,4 +65,4 @@ Aplikace při zobrazení výsledků používá konzervativní heuristiky nad hos
 
 ## Ethical World Markdown Vault
 
-Po dokončení každého LAN skenu aplikace automaticky vytvoří český Markdown report v privátním úložišti: `files/ethical-world-vault/Skeny/`. Index historie je v `files/ethical-world-vault/INDEX.md`. Report obsahuje rozsah, datum, počet prověřených adres, seznam zařízení, otevřené porty, klasifikační indicie a omezení detekce. Vault je zatím interní offline úložiště aplikace; export/synchronizace a plnohodnotný editor Markdownu budou následovat. Odinstalace aplikace smaže její privátní data.
+Po dokončení každého LAN skenu aplikace automaticky vytvoří český Markdown report v privátním úložišti aplikace: `ethical-world-vault/Skeny/`. Index historie je v `ethical-world-vault/INDEX.md`. Report obsahuje rozsah, datum, počet prověřených adres, seznam zařízení, otevřené porty, klasifikační indicie a omezení detekce. Vault je zatím interní offline úložiště aplikace; export/synchronizace a plnohodnotný editor Markdownu budou následovat. Odinstalace aplikace smaže její privátní data.
