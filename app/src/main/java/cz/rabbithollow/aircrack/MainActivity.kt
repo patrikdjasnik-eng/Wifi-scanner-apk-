@@ -888,19 +888,23 @@ private fun startBluetoothScan(
     onMessage: (String) -> Unit,
     onScanning: (Boolean) -> Unit
 ) {
-    val found = linkedMapOf<String, BluetoothDeviceRecord>()
+    val found = java.util.concurrent.ConcurrentHashMap<String, BluetoothDeviceRecord>()
     onScanning(true)
     onMessage("Spouštím BLE skener…")
     val cb = BluetoothDiscovery.start(
         context,
         onDevice = { device ->
             found[device.address] = device
-            onRecords(found.values.sortedByDescending { it.rssi })
-            onMessage("Skenování probíhá. Zachyceno ${found.size} zařízení.")
+            scope.launch(kotlinx.coroutines.Dispatchers.Main.immediate) {
+                onRecords(found.values.sortedByDescending { it.rssi })
+                onMessage("Skenování probíhá. Zachyceno ${found.size} zařízení.")
+            }
         },
         onError = { error ->
-            onMessage(error)
-            onScanning(false)
+            scope.launch(kotlinx.coroutines.Dispatchers.Main.immediate) {
+                onMessage(error)
+                onScanning(false)
+            }
         }
     )
     onCallback(cb)
