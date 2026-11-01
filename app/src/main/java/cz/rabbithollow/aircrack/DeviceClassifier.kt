@@ -37,8 +37,8 @@ object DeviceClassifier {
                 evidence += "Otevřený tiskový port."
                 DeviceIdentity("Tiskárna", "Neurčeno", "Síťová tisková služba", "Střední", evidence)
             }
-            ports.any { it in listOf(1883, 8883, 5683) } -> {
-                evidence += "Otevřený port běžně používaný IoT/MQTT/CoAP."
+            ports.any { it in listOf(1883, 8883) } -> {
+                evidence += "Otevřený TCP port běžně používaný MQTT/IoT službami."
                 DeviceIdentity("Chytrá domácnost / IoT", "Neurčeno", "IoT síťová služba", "Nízká", evidence)
             }
             ports.any { it in listOf(445, 139, 2049) } -> {
