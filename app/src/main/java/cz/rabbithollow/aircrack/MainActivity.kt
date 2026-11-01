@@ -470,10 +470,8 @@ private fun ScanActivityIndicator(title: String, detail: String) {
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                Box(Modifier.size(9.dp).alpha(pulse), shape = androidx.compose.foundation.shape.CircleShape, contentAlignment = Alignment.Center, ) {
-                    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                        drawCircle(Color(0xFF8CF0B5))
-                    }
+                androidx.compose.foundation.Canvas(Modifier.size(9.dp).alpha(pulse)) {
+                    drawCircle(Color(0xFF8CF0B5))
                 }
                 Text(title, color = Color(0xFF8CF0B5), fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.labelLarge, letterSpacing = 1.2.sp)
                 Spacer(Modifier.weight(1f))
