@@ -108,7 +108,7 @@ private fun WifiAnalyzerScreen(context: Context) {
     var scanning by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Zapni Wi-Fi a spusť skenování.") }
     var lastScan by remember { mutableStateOf("Zatím neproběhlo") }
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedTab by remember { mutableIntStateOf(7) }
     var search by remember { mutableStateOf("") }
     var bandFilter by remember { mutableStateOf("Vše") }
     var privacyMode by remember { mutableStateOf(context.getSharedPreferences("privacy", Context.MODE_PRIVATE).getBoolean("stealth_mode", true)) }
@@ -222,43 +222,68 @@ private fun WifiAnalyzerScreen(context: Context) {
     }
 
     Scaffold(
-        containerColor = Color(0xFF080B12),
+        containerColor = Color(0xFF070B12),
         topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF0B111D), titleContentColor = Color(0xFFF3F6FC)),
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-                        Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFF12343A)) {
-                            Text("RH", Modifier.padding(horizontal = 10.dp, vertical = 8.dp), color = Color(0xFF65E0D0), fontWeight = FontWeight.Black)
+            Surface(color = Color(0xFF0A111D), shadowElevation = 8.dp) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Surface(shape = RoundedCornerShape(15.dp), color = Color(0xFF102E31)) {
+                            Text("RH", Modifier.padding(horizontal = 13.dp, vertical = 10.dp), color = Color(0xFF79F2D0), fontWeight = FontWeight.Black, fontSize = 18.sp)
                         }
-                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                            Text("RABBIT HOLLOW", fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp)
-                            Text("NETWORK INTELLIGENCE  /  ANDROID", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, letterSpacing = 1.sp)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("RABBIT HOLLOW", fontWeight = FontWeight.Black, letterSpacing = 2.sp, style = MaterialTheme.typography.titleMedium)
+                            Text("NETWORK INTELLIGENCE", color = Color(0xFF79F2D0), style = MaterialTheme.typography.labelSmall, letterSpacing = 1.5.sp)
+                        }
+                        Surface(shape = RoundedCornerShape(50), color = if (privacyMode) Color(0xFF18372D) else Color(0xFF382D1C)) {
+                            Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                androidx.compose.foundation.Canvas(Modifier.size(7.dp)) { drawCircle(if (privacyMode) Color(0xFF78E6A5) else Color(0xFFFFC36B)) }
+                                Text(if (privacyMode) "STEALTH" else "STANDARD", color = if (privacyMode) Color(0xFF9BEFBA) else Color(0xFFFFD28B), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+                            }
                         }
                     }
+                    Text(when (selectedTab) { 7 -> "COMMAND CENTER / PŘEHLED"; 0 -> "WIRELESS INTELLIGENCE"; 1 -> "LOCAL NETWORK DISCOVERY"; 2 -> "BLUETOOTH INTELLIGENCE"; 3 -> "TOOLS & CONFIGURATION"; 4 -> "PRIVACY CONTROL"; 5 -> "SPATIAL NETWORK VIEW"; 6 -> "PCAP FORENSICS"; else -> "DOCUMENTATION" }, Modifier.padding(start = 2.dp, top = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.35.sp, fontWeight = FontWeight.SemiBold)
                 }
-            )
+            }
         },
         bottomBar = {
-            NavigationBar(containerColor = Color(0xFF0D1421), contentColor = Color(0xFFEAF1FA)) {
-                val navColors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = Color(0xFF071A1B),
-                    selectedTextColor = Color(0xFF65E0D0),
-                    indicatorColor = Color(0xFF65E0D0),
-                    unselectedIconColor = Color(0xFF8794A8),
-                    unselectedTextColor = Color(0xFF8794A8)
-                )
-                NavigationBarItem(selectedTab == 0, { selectedTab = 0 }, icon = { Text("⌁", fontSize = 20.sp) }, label = { Text("Wi-Fi") }, colors = navColors)
-                NavigationBarItem(selectedTab == 1, { selectedTab = 1 }, icon = { Text("⌖", fontSize = 20.sp) }, label = { Text("LAN") }, colors = navColors)
+            NavigationBar(containerColor = Color(0xFF0B1420), tonalElevation = 0.dp) {
+                val navColors = NavigationBarItemDefaults.colors(selectedIconColor = Color(0xFF071A1B), selectedTextColor = Color(0xFF79F2D0), indicatorColor = Color(0xFF79F2D0), unselectedIconColor = Color(0xFF8293A8), unselectedTextColor = Color(0xFF8293A8))
+                NavigationBarItem(selectedTab == 7, { selectedTab = 7 }, icon = { Text("⌂", fontSize = 22.sp) }, label = { Text("Přehled") }, colors = navColors)
+                NavigationBarItem(selectedTab == 0, { selectedTab = 0 }, icon = { Text("⌁", fontSize = 21.sp) }, label = { Text("Wi-Fi") }, colors = navColors)
+                NavigationBarItem(selectedTab == 1, { selectedTab = 1 }, icon = { Text("⌖", fontSize = 21.sp) }, label = { Text("LAN") }, colors = navColors)
                 NavigationBarItem(selectedTab == 2, { selectedTab = 2 }, icon = { Text("ᛒ", fontSize = 20.sp) }, label = { Text("BLE") }, colors = navColors)
-                NavigationBarItem(selectedTab == 3, { selectedTab = 3 }, icon = { Text("ⓘ", fontSize = 20.sp) }, label = { Text("Návod") }, colors = navColors)
-                NavigationBarItem(selectedTab == 4, { selectedTab = 4 }, icon = { Text("◈", fontSize = 20.sp) }, label = { Text("Privacy") }, colors = navColors)
-                NavigationBarItem(selectedTab == 5, { selectedTab = 5 }, icon = { Text("◉", fontSize = 20.sp) }, label = { Text("3D mapa") }, colors = navColors)
-                NavigationBarItem(selectedTab == 6, { selectedTab = 6 }, icon = { Text("▤", fontSize = 20.sp) }, label = { Text("PCAP") }, colors = navColors)
+                NavigationBarItem(selectedTab in listOf(3, 4, 5, 6, 8), { selectedTab = 3 }, icon = { Text("◈", fontSize = 21.sp) }, label = { Text("Nástroje") }, colors = navColors)
             }
         }
     ) { padding ->
-        if (selectedTab == 0) {
+        if (selectedTab == 7) {
+            CommandCenterScreen(
+                modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
+                wifiCount = networks.size,
+                ownAddress = ownAddresses.sorted().firstOrNull() ?: "Adresa nedostupná",
+                lastScan = lastScan,
+                scanning = scanning,
+                privacyMode = privacyMode,
+                onOpenWifi = { selectedTab = 0 },
+                onOpenLan = { selectedTab = 1 },
+                onOpenBluetooth = { selectedTab = 2 },
+                onOpenPcap = { selectedTab = 6 },
+                onOpenPrivacy = { selectedTab = 4 },
+                onOpenMap = { selectedTab = 5 },
+                onOpenGuide = { selectedTab = 8 }
+            )
+        } else if (selectedTab == 3) {
+            ToolsHubScreen(
+                modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
+                privacyMode = privacyMode,
+                onPrivacy = { selectedTab = 4 },
+                onPcap = { selectedTab = 6 },
+                onMap = { selectedTab = 5 },
+                onGuide = { selectedTab = 8 }
+            )
+        } else if (selectedTab == 8) {
+            Guide(Modifier.fillMaxSize().padding(padding).padding(16.dp))
+        } else if (selectedTab == 0) {
             LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp)) {
                 item {
