@@ -45,6 +45,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -113,6 +115,29 @@ private fun WifiAnalyzerScreen(context: Context) {
     var ownAddresses by remember { mutableStateOf(LocalAddressExclusion.currentAddresses(context)) }
     val locationManager = remember { context.getSystemService(Context.LOCATION_SERVICE) as LocationManager }
     var locationEnabled by remember { mutableStateOf(Build.VERSION.SDK_INT < 28 || locationManager.isLocationEnabled) }
+    var pcapAnalysis by remember { mutableStateOf<PcapAnalysis?>(null) }
+    var pcapStatus by remember { mutableStateOf("Importuj PCAP nebo PCAPNG soubor pro offline analýzu.") }
+    var pcapFileName by remember { mutableStateOf("") }
+    val pcapPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            pcapFileName = uri.lastPathSegment ?: "Zachycený provoz"
+            pcapStatus = "Načítám a analyzuji soubor lokálně…"
+            scope.launch {
+                runCatching {
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.use { PcapAnalyzer.parse(it) }
+                            ?: error("Soubor nelze otevřít.")
+                    }
+                }.onSuccess {
+                    pcapAnalysis = it
+                    pcapStatus = "Offline analýza dokončena."
+                }.onFailure {
+                    pcapAnalysis = null
+                    pcapStatus = "Analýza selhala: ${it.message ?: "neznámá chyba"}"
+                }
+            }
+        }
+    }
 
     fun permitted(): Boolean {
         val location = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -229,6 +254,7 @@ private fun WifiAnalyzerScreen(context: Context) {
                 NavigationBarItem(selectedTab == 3, { selectedTab = 3 }, icon = { Text("ⓘ", fontSize = 20.sp) }, label = { Text("Návod") }, colors = navColors)
                 NavigationBarItem(selectedTab == 4, { selectedTab = 4 }, icon = { Text("◈", fontSize = 20.sp) }, label = { Text("Privacy") }, colors = navColors)
                 NavigationBarItem(selectedTab == 5, { selectedTab = 5 }, icon = { Text("◉", fontSize = 20.sp) }, label = { Text("3D mapa") }, colors = navColors)
+                NavigationBarItem(selectedTab == 6, { selectedTab = 6 }, icon = { Text("▤", fontSize = 20.sp) }, label = { Text("PCAP") }, colors = navColors)
             }
         }
     ) { padding ->
@@ -319,12 +345,78 @@ private fun WifiAnalyzerScreen(context: Context) {
                 privacyMode = it
                 context.getSharedPreferences("privacy", Context.MODE_PRIVATE).edit().putBoolean("stealth_mode", it).apply()
             }
-        } else {
+        } else if (selectedTab == 5) {
             NetworkModel3DScreen(networks, Modifier.fillMaxSize().padding(padding))
+        } else {
+            PcapAnalysisScreen(
+                Modifier.fillMaxSize().padding(padding).padding(16.dp),
+                pcapFileName, pcapStatus, pcapAnalysis,
+                onImport = { pcapPicker.launch(arrayOf("application/vnd.tcpdump.pcap", "application/x-pcap", "application/octet-stream", "*/*")) }
+            )
         }
     }
 }
 
+
+
+@Composable
+private fun PcapAnalysisScreen(
+    modifier: Modifier,
+    fileName: String,
+    status: String,
+    analysis: PcapAnalysis?,
+    onImport: () -> Unit
+) {
+    LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+        item {
+            ElevatedCard(colors = CardDefaults.elevatedCardColors(containerColor = Color(0xFF101D2C))) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("PCAP FORENSICS", color = Color(0xFF65E0D0), fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                    Text("Offline analýza paketových záznamů", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Text("Importuj PCAP nebo PCAPNG. Obsah se zpracuje lokálně v telefonu; aplikace neodesílá zachycená data na server.")
+                    Button(onClick = onImport, modifier = Modifier.fillMaxWidth()) { Text("Vybrat PCAP / PCAPNG") }
+                    Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (fileName.isNotBlank()) Text("Soubor: $fileName", style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+        if (analysis != null) {
+            item {
+                ElevatedCard {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("PŘEHLED ZÁZNAMU", fontWeight = FontWeight.Bold, color = Color(0xFF65E0D0))
+                        Text(analysis.format + " • " + analysis.packets + " paketů", style = MaterialTheme.typography.titleLarge)
+                        Text("Zpracováno: " + analysis.capturedBytes + " B")
+                        Text("IPv4: \${analysis.ipv4} • IPv6: \${analysis.ipv6} • ARP: \${analysis.arp}")
+                        Text("TCP: \${analysis.tcp} • UDP: \${analysis.udp} • ICMP: \${analysis.icmp}")
+                        Text("Neúplné / oříznuté: \${analysis.truncated}")
+                    }
+                }
+            }
+            if (analysis.warnings.isNotEmpty()) item {
+                ElevatedCard { Column(Modifier.padding(14.dp)) {
+                    Text("Upozornění", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
+                    analysis.warnings.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
+                } }
+            }
+            item { Text("Nejaktivnější koncové body", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
+            items(analysis.endpoints) { endpoint ->
+                ElevatedCard { Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column(Modifier.weight(1f)) { Text(endpoint.address, fontWeight = FontWeight.SemiBold); Text("\${endpoint.bytes} B", style = MaterialTheme.typography.labelSmall) }
+                    Text("\${endpoint.packets} paketů", color = MaterialTheme.colorScheme.primary)
+                } }
+            }
+            item { Text("Nejčastější porty", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
+            items(analysis.ports) { port ->
+                ElevatedCard { Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("\${port.protocol} / \${port.port}", fontWeight = FontWeight.SemiBold)
+                    Text("\${port.packets} výskytů")
+                } }
+            }
+            item { Text("Analýza zpracovává síťové hlavičky a metadata. Nezobrazuje obsah aplikačních payloadů ani automaticky neurčuje škodlivost komunikace.", style = MaterialTheme.typography.bodySmall) }
+        }
+    }
+}
 
 
 @Composable
