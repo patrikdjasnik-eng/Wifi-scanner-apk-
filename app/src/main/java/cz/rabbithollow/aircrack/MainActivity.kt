@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.net.wifi.ScanResult
 import android.net.wifi.WifiManager
 import android.location.LocationManager
@@ -152,7 +154,8 @@ private fun WifiAnalyzerScreen(context: Context) {
         bottomBar = {
             NavigationBar {
                 NavigationBarItem(selectedTab == 0, { selectedTab = 0 }, icon = { Text("⌁") }, label = { Text("Wi-Fi okolí") })
-                NavigationBarItem(selectedTab == 1, { selectedTab = 1 }, icon = { Text("ⓘ") }, label = { Text("Návod") })
+                NavigationBarItem(selectedTab == 1, { selectedTab = 1 }, icon = { Text("⌖") }, label = { Text("Zařízení") })
+                NavigationBarItem(selectedTab == 2, { selectedTab = 2 }, icon = { Text("ⓘ") }, label = { Text("Návod") })
             }
         }
     ) { padding ->
@@ -200,6 +203,8 @@ private fun WifiAnalyzerScreen(context: Context) {
                 if (visible.isEmpty()) item { Text("Žádné výsledky. Stiskni tlačítko skenování a povol oprávnění Androidu.") }
                 item { Text("Android omezuje četnost skenů. Skryté sítě nebo kanály nepodporované telefonem se nemusí zobrazit.", style = MaterialTheme.typography.bodySmall) }
             }
+        } else if (selectedTab == 1) {
+            LanDevicesScreen(context, Modifier.fillMaxSize().padding(padding).padding(16.dp))
         } else Guide(Modifier.fillMaxSize().padding(padding).padding(16.dp))
     }
 }
@@ -265,4 +270,99 @@ private fun GuideSection(title: String, body: String) {
     ElevatedCard { Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold); Text(body)
     } }
+}
+
+
+@Composable
+private fun LanDevicesScreen(context: Context, modifier: Modifier = Modifier) {
+    val scope = rememberCoroutineScope()
+    var devices by remember { mutableStateOf<List<DiscoveredDevice>>(emptyList()) }
+    var scanning by remember { mutableStateOf(false) }
+    var progress by remember { mutableIntStateOf(0) }
+    var total by remember { mutableIntStateOf(0) }
+    var subnet by remember { mutableStateOf("Zatím nezjištěna") }
+    var own by remember { mutableStateOf<Set<String>>(LocalAddressExclusion.currentAddresses(context)) }
+    var status by remember { mutableStateOf("Skenuje se pouze aktivní lokální IPv4 podsíť. Vlastní IP telefonu je vynechána.") }
+
+    LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            ElevatedCard {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Objevování zařízení v síti", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text("Test dostupnosti hostů v lokální podsíti. Zobrazí se pouze zařízení, která odpoví.")
+                    Text("Vlastní IP: " + (own.sorted().joinToString() .ifBlank { "nezjištěna" }), style = MaterialTheme.typography.bodySmall)
+                    Text("Rozsah: " + subnet, style = MaterialTheme.typography.bodySmall)
+                    Button(
+                        enabled = !scanning,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            scanning = true
+                            devices = emptyList()
+                            progress = 0
+                            total = 0
+                            own = LocalAddressExclusion.currentAddresses(context)
+                            status = "Zjišťuji rozsah a testuji dostupnost zařízení…"
+                            scope.launch {
+                                try {
+                                    val result = LanDiscovery.scan(context) { done, count ->
+                                        progress = done
+                                        total = count
+                                    }
+                                    devices = result.devices
+                                    own = result.ownAddresses
+                                    subnet = result.subnet
+                                    status = if (devices.isEmpty()) {
+                                        "Žádné zařízení neodpovědělo. To neznamená, že v síti žádná nejsou – firewall nebo úsporný režim mohou odpovědi blokovat."
+                                    } else {
+                                        "Dokončeno. Odpovědělo ${devices.size} zařízení z ${result.checkedHosts} testovaných adres."
+                                    }
+                                } catch (e: Exception) {
+                                    status = e.message ?: "Sken se nepodařilo dokončit."
+                                } finally {
+                                    scanning = false
+                                }
+                            }
+                        }
+                    ) { Text(if (scanning) "Testuji zařízení…" else "⌕  Vyhledat zařízení v síti") }
+                    if (scanning && total > 0) {
+                        LinearProgressIndicator(progress = { progress.toFloat() / total.coerceAtLeast(1) }, modifier = Modifier.fillMaxWidth())
+                        Text("$progress / $total adres", style = MaterialTheme.typography.labelSmall)
+                    } else if (scanning) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    Text(status, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Odpovídající zařízení", fontWeight = FontWeight.Bold)
+                Text(devices.size.toString())
+            }
+        }
+        items(devices, key = { it.address }) { device ->
+            ElevatedCard {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(device.hostname ?: "Zařízení bez názvu", fontWeight = FontWeight.SemiBold)
+                            Text(device.address, style = MaterialTheme.typography.bodyMedium)
+                        }
+                        Text("Dostupné", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    }
+                    Text(device.method, style = MaterialTheme.typography.labelSmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = {
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            clipboard.setPrimaryClip(ClipData.newPlainText("IP adresa", device.address))
+                        }) { Text("Kopírovat IP") }
+                    }
+                }
+            }
+        }
+        item {
+            Text(
+                "Poznámka: Android InetAddress.isReachable() používá systémový test dostupnosti; nemusí jít o čistý ICMP ping. Zařízení, která blokují testy dostupnosti, se nemusí zobrazit. Sken je omezen na aktivní IPv4 podsíť /24 až /30 a vynechává vlastní IP telefonu.",
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+    }
 }
