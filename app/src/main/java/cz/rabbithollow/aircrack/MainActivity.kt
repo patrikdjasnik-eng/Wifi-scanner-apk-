@@ -150,7 +150,7 @@ private fun WifiAnalyzerScreen(context: Context) {
     val visible = networks.filter { search.isBlank() || it.ssid.contains(search, true) || it.bssid.contains(search, true) }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Column { Text("AIRCRACK MOBILE", fontWeight = FontWeight.Bold); Text("Wi-Fi analyzátor", style = MaterialTheme.typography.labelSmall) } }) },
+        topBar = { TopAppBar(title = { Column { Text("NETWORK SECURITY TOOLKIT", fontWeight = FontWeight.Bold); Text("Wi-Fi analyzátor", style = MaterialTheme.typography.labelSmall) } }) },
         bottomBar = {
             NavigationBar {
                 NavigationBarItem(selectedTab == 0, { selectedTab = 0 }, icon = { Text("⌁") }, label = { Text("Wi-Fi okolí") })
@@ -262,7 +262,7 @@ private fun Guide(modifier: Modifier) {
         item { GuideSection("6. Proč některé sítě chybí", "Android omezuje četnost skenů kvůli baterii a soukromí. Výsledky mohou být starší, skryté SSID se zobrazí bez názvu a dostupná pásma závisí na telefonu a regionálních pravidlech. Zkus sken zopakovat později.") }
         item { GuideSection("7. Oprávnění a soukromí", "Android vyžaduje pro seznam okolních Wi-Fi sítí oprávnění polohy; novější verze mohou požadovat také zařízení v okolí. Aplikace tato oprávnění používá pro sken a výsledky neposílá na server.") }
         item { GuideSection("8. Bezpečné použití", "Používej diagnostiku jen ve vlastní síti nebo s výslovným souhlasem jejího provozovatele. Tato verze je Wi-Fi analyzátor, nikoli nástroj k prolomení hesel, odpojování klientů nebo zachytávání cizí komunikace.") }
-        item { Text("AirCrack Mobile • Česká dokumentace • Verze 0.2.0", style = MaterialTheme.typography.labelSmall) }
+        item { Text("Network Security Toolkit • Česká dokumentace • Verze 0.3.0", style = MaterialTheme.typography.labelSmall) }
     }
 }
 @Composable
