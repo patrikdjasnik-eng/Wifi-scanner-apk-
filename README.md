@@ -3,7 +3,8 @@
 ## Funkce
 - Skutečné výsledky Wi-Fi skenu získané přes Android Wi-Fi API.
 - SSID, BSSID, RSSI, síla signálu, frekvence, pásmo, kanál, šířka kanálu a bezpečnostní režim.
-- Hrubý matematický odhad vzdálenosti z RSSI.
+- Filtrování okolních přístupových bodů podle pásma 2,4 / 5 / 6 GHz.
+- Diagnostika síly signálu, kanálu, šířky kanálu, stáří výsledku a zabezpečení.
 - Český návod přímo v aplikaci.
 - Výsledky jsou lokální a neposílají se na server.
 
@@ -19,8 +20,8 @@
 ### RSSI
 RSSI je síla přijatého signálu v dBm. Hodnoty jsou záporné; −45 dBm je silnější než −75 dBm. Orientačně: −50 dBm a lepší výborný, −51 až −60 velmi dobrý, −61 až −67 dobrý, −68 až −75 slabší, pod −75 slabý.
 
-### Odhad vzdálenosti
-Výpočet je pouze orientační: referenční úroveň −40 dBm ve vzdálenosti 1 m a exponent útlumu 2,7. Skutečný výkon vysílače, antény, zdi, odrazy a rušení způsobují velké odchylky. Není to GPS, triangulace ani lokalizace osob.
+### Vzdálenost a poloha přístupových bodů
+Aplikace nevypočítává vzdálenost z RSSI. Síla signálu sama o sobě neposkytuje spolehlivý údaj o metrech ani fyzické poloze přístupového bodu; výsledek zásadně ovlivňují antény, výkon vysílače, překážky a odrazy.
 
 ### Pásma a kanály
 2,4 GHz obvykle lépe prochází překážkami, ale bývá více zarušené. 5 GHz nabízí vyšší kapacitu na kratší vzdálenost. 6 GHz vyžaduje kompatibilní telefon i router. Kanál je odvozen z frekvence hlášené Androidem.
@@ -94,7 +95,7 @@ Tlačítko **Připojit přes Android** otevře systémové nastavení Wi-Fi. Už
 
 ## Vizuální rozhraní
 
-Verze 0.6.x používá tmavý navy vzhled RabbitHollow, tyrkysový akcent, kontrastní typografii a oddělený radarový přehled. Rozhraní je stále ve fázi iterace; vzhled a chování je potřeba ověřit na fyzickém telefonu s různými velikostmi displeje.
+Verze 0.8.0 používá tmavý navy vzhled RabbitHollow, tyrkysový akcent, kontrastní typografii a oddělený radarový přehled. Rozhraní je stále ve fázi iterace; vzhled a chování je potřeba ověřit na fyzickém telefonu s různými velikostmi displeje.
 
 
 ## Bluetooth Low Energy Intelligence
