@@ -382,6 +382,119 @@ private fun WifiAnalyzerScreen(context: Context) {
 
 
 
+
+@Composable
+private fun CommandCenterScreen(
+    modifier: Modifier, wifiCount: Int, ownAddress: String, lastScan: String, scanning: Boolean, privacyMode: Boolean,
+    onOpenWifi: () -> Unit, onOpenLan: () -> Unit, onOpenBluetooth: () -> Unit, onOpenPcap: () -> Unit,
+    onOpenPrivacy: () -> Unit, onOpenMap: () -> Unit, onOpenGuide: () -> Unit
+) {
+    LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(top = 16.dp, bottom = 26.dp)) {
+        item {
+            ElevatedCard(shape = RoundedCornerShape(28.dp), colors = CardDefaults.elevatedCardColors(containerColor = Color(0xFF10212C))) {
+                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Text("FIELD OPERATIONS / 2026", color = Color(0xFF79F2D0), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+                            Text("Všechno pod kontrolou.", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, lineHeight = 34.sp)
+                            Text("Lokální přehled bez cloudového účtu a bez reklamních SDK.", color = Color(0xFFB2C2CE), style = MaterialTheme.typography.bodySmall)
+                        }
+                        SignalRadar(active = scanning, modifier = Modifier.size(112.dp))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DashboardMetric("WI-FI AP", wifiCount.toString(), Modifier.weight(1f))
+                        DashboardMetric("LAST SCAN", lastScan, Modifier.weight(1f))
+                    }
+                    Surface(shape = RoundedCornerShape(15.dp), color = Color(0xFF0B1720)) {
+                        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Text("⌁", color = Color(0xFF79F2D0), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            Column(Modifier.weight(1f)) {
+                                Text("ZAŘÍZENÍ / LOKÁLNÍ ROZHRANÍ", color = Color(0xFF79F2D0), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+                                Text(ownAddress, style = MaterialTheme.typography.bodySmall)
+                            }
+                            Text("LOCAL", color = Color(0xFF93A8B9), style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("INTELLIGENCE MODULES", color = Color(0xFF79F2D0), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+                Text("Vyber pracovní prostor", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
+            }
+        }
+        item { DashboardModuleCard("01", "Wi-Fi Intelligence", "Spektrum, AP, RSSI, kanály a zabezpečení", "⌁", Color(0xFF63E5D0), onOpenWifi) }
+        item { DashboardModuleCard("02", "LAN Discovery", "Zařízení, služby, inventář a audit portů", "⌖", Color(0xFF8FAEFF), onOpenLan) }
+        item { DashboardModuleCard("03", "Bluetooth Intelligence", "BLE zařízení, GATT služby a charakteristiky", "ᛒ", Color(0xFFC0A3FF), onOpenBluetooth) }
+        item { DashboardModuleCard("04", "PCAP Forensics", "Offline analýza PCAP a PCAPNG záznamů", "▤", Color(0xFFFFC078), onOpenPcap) }
+        item {
+            ElevatedCard(shape = RoundedCornerShape(22.dp), colors = CardDefaults.elevatedCardColors(containerColor = Color(0xFF121D29))) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("◈", color = if (privacyMode) Color(0xFF83E9A9) else Color(0xFFFFC078), fontSize = 22.sp)
+                        Column(Modifier.weight(1f)) {
+                            Text("STEALTH / PRIVACY", fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
+                            Text(if (privacyMode) "Minimalizace lokálních záznamů je zapnutá." else "Standardní režim ukládání reportů.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        TextButton(onClick = onOpenPrivacy) { Text("Nastavit") }
+                    }
+                    Text("Režim omezuje ukládání dat aplikací. Nezajišťuje neviditelnost vůči routeru, operátorovi, Bluetooth skenerům ani Androidu.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = onOpenMap, modifier = Modifier.weight(1f)) { Text("◉  3D mapa") }
+                OutlinedButton(onClick = onOpenGuide, modifier = Modifier.weight(1f)) { Text("ⓘ  Návod") }
+            }
+        }
+        item { Text("RABBIT HOLLOW  •  LOCAL-FIRST  •  ANDROID", modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, letterSpacing = 1.sp) }
+    }
+}
+
+@Composable
+private fun DashboardMetric(label: String, value: String, modifier: Modifier = Modifier) {
+    Surface(modifier, shape = RoundedCornerShape(14.dp), color = Color(0xFF0B1720)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(label, color = Color(0xFF93A8B9), style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
+            Text(value, color = Color(0xFF79F2D0), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun DashboardModuleCard(number: String, title: String, description: String, glyph: String, accent: Color, onClick: () -> Unit) {
+    ElevatedCard(onClick = onClick, shape = RoundedCornerShape(21.dp), colors = CardDefaults.elevatedCardColors(containerColor = Color(0xFF111B27))) {
+        Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(13.dp)) {
+            Surface(shape = RoundedCornerShape(15.dp), color = accent.copy(alpha = 0.13f)) {
+                Text(glyph, Modifier.padding(horizontal = 15.dp, vertical = 13.dp), color = accent, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(number + " / MODULE", color = accent, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.1.sp, fontWeight = FontWeight.Bold)
+                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text("›", color = accent, fontSize = 30.sp, fontWeight = FontWeight.Light)
+        }
+    }
+}
+
+@Composable
+private fun ToolsHubScreen(modifier: Modifier, privacyMode: Boolean, onPrivacy: () -> Unit, onPcap: () -> Unit, onMap: () -> Unit, onGuide: () -> Unit) {
+    LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+        item {
+            Text("TOOLS & CONTROL", color = Color(0xFF79F2D0), style = MaterialTheme.typography.labelSmall, letterSpacing = 1.6.sp, fontWeight = FontWeight.Bold)
+            Text("Nástroje a nastavení", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
+            Text("Doplňkové pracovní prostory RabbitHollow.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        item { DashboardModuleCard("A", "Stealth / Privacy", if (privacyMode) "Aktivní – omezené ukládání reportů" else "Vypnuto – standardní ukládání", "◈", Color(0xFF83E9A9), onPrivacy) }
+        item { DashboardModuleCard("B", "PCAP Forensics", "Offline analýza zachycených souborů", "▤", Color(0xFFFFC078), onPcap) }
+        item { DashboardModuleCard("C", "3D Network View", "Prostorová vizualizace nalezených AP", "◉", Color(0xFF8FAEFF), onMap) }
+        item { DashboardModuleCard("D", "Dokumentace", "Návod, limity a bezpečné použití", "ⓘ", Color(0xFFC0A3FF), onGuide) }
+    }
+}
+
 @Composable
 private fun PcapAnalysisScreen(
     modifier: Modifier,
