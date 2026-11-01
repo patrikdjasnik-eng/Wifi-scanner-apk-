@@ -61,7 +61,7 @@ Automatické prohledávání širších sítí než /24 je záměrně odmítnuto
 
 ## Identifikace zařízení
 
-Aplikace při zobrazení výsledků používá konzervativní heuristiky nad hostname a otevřenými TCP porty. Zobrazuje také názvy služeb odvozené z portů a souhrnný počet možných mobilních zařízení, pokud tomu odpovídají indicie (například hostname nebo porty 5555/62078). Tyto indicie nejsou důkazem konkrétního operačního systému, výrobce ani modelu. MAC/OUI identifikace a aktivní mDNS/Bonjour inventarizace zatím nejsou implementované. Zařízení připojená pouze přes Bluetooth (například některá bezdrátová sluchátka) se v IP skenu nemusí objevit vůbec.
+Aplikace při zobrazení výsledků používá konzervativní heuristiky nad hostname a otevřenými TCP porty. Zobrazuje také názvy služeb odvozené z portů a souhrnný počet možných mobilních zařízení, pokud tomu odpovídají indicie (například hostname nebo porty 5555/62078). Tyto indicie nejsou důkazem konkrétního operačního systému, výrobce ani modelu. MAC/OUI identifikace závisí na omezeních Androidu; mDNS/Bonjour a SSDP/UPnP discovery jsou implementované jako doplňkové zdroje. Zařízení připojená pouze přes Bluetooth (například některá bezdrátová sluchátka) se v IP skenu nemusí objevit vůbec.
 
 ## Ethical World Markdown Vault
 
