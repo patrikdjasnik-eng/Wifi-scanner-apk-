@@ -13,11 +13,56 @@ data class DeviceIdentity(
  * Port není jednoznačným identifikátorem zařízení; model se nikdy nedopočítává jako fakt.
  */
 object DeviceClassifier {
-    fun classify(hostname: String?, ports: List<Int>): DeviceIdentity {
+    fun classify(
+        hostname: String?,
+        ports: List<Int>,
+        serviceTypes: List<String> = emptyList()
+    ): DeviceIdentity {
         val name = hostname.orEmpty().lowercase()
+        val services = serviceTypes.joinToString(" ").lowercase()
         val p = ports.toSet()
         val evidence = mutableListOf<String>()
         val result = when {
+            services.contains("_printer") || services.contains("_ipp") || services.contains("_pdl") -> {
+                evidence += "mDNS/DNS-SD inzeruje tiskovou službu."
+                DeviceIdentity("Tiskárna", "Neurčeno", "Inzerovaná síťová tisková služba", "Střední", evidence)
+            }
+            services.contains("_airplay") || services.contains("_androidtvremote2") -> {
+                evidence += "mDNS/DNS-SD inzeruje AirPlay nebo Android TV službu."
+                DeviceIdentity("Multimediální zařízení", "Neurčeno", "AirPlay / Android TV služba", "Střední", evidence)
+            }
+            services.contains("_raop") || services.contains("_spotify-connect") -> {
+                evidence += "mDNS/DNS-SD inzeruje audio streaming službu."
+                DeviceIdentity("Audio zařízení", "Neurčeno", "Audio streaming služba", "Střední", evidence)
+            }
+            services.contains("_googlecast") -> {
+                evidence += "mDNS/DNS-SD inzeruje Google Cast; službu mohou vysílat i některé telefony."
+                DeviceIdentity("Cast / multimediální zařízení", "Možný Google", "Google Cast služba", "Střední", evidence)
+            }
+            services.contains("_hap") || services.contains("_matter") -> {
+                evidence += "mDNS/DNS-SD inzeruje HomeKit nebo Matter službu."
+                DeviceIdentity("Chytrá domácnost / IoT", "Neurčeno", "HomeKit / Matter služba", "Střední", evidence)
+            }
+            services.contains("_smb") || services.contains("_afpovertcp") -> {
+                evidence += "mDNS/DNS-SD inzeruje službu sdílení souborů."
+                DeviceIdentity("NAS / počítač / úložiště", "Neurčeno", "Síťové sdílení", "Střední", evidence)
+            }
+            services.contains("_ssh") || services.contains("_sftp") -> {
+                evidence += "mDNS/DNS-SD inzeruje vzdálenou shell/SFTP službu."
+                DeviceIdentity("Počítač / server", "Neurčeno", "SSH / SFTP služba", "Střední", evidence)
+            }
+            services.contains("mediarenderer") -> {
+                evidence += "SSDP/UPnP inzeruje MediaRenderer."
+                DeviceIdentity("Multimediální zařízení", "Neurčeno", "UPnP MediaRenderer", "Střední", evidence)
+            }
+            services.contains("mediaserver") -> {
+                evidence += "SSDP/UPnP inzeruje MediaServer."
+                DeviceIdentity("NAS / multimediální server", "Neurčeno", "UPnP MediaServer", "Střední", evidence)
+            }
+            services.contains("internetgatewaydevice") || services.contains("wanconnectiondevice") -> {
+                evidence += "SSDP/UPnP inzeruje síťovou bránu."
+                DeviceIdentity("Router / síťová brána", "Neurčeno", "UPnP gateway", "Střední", evidence)
+            }
             listOf("iphone", "ipad", "android", "galaxy", "pixel", "phone").any(name::contains) -> {
                 evidence += "Hostname obsahuje označení mobilního zařízení."
                 DeviceIdentity("Mobilní zařízení", "Neurčeno", "Model nelze z hostname potvrdit", "Střední", evidence)
