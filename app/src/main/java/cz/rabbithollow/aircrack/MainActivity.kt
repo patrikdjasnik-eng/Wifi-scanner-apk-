@@ -15,11 +15,14 @@ import android.os.Build
 import android.os.SystemClock
 import android.os.Bundle
 import android.provider.Settings
+import android.bluetooth.le.ScanCallback
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.animation.core.*
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -189,7 +192,8 @@ private fun WifiAnalyzerScreen(context: Context) {
             NavigationBar {
                 NavigationBarItem(selectedTab == 0, { selectedTab = 0 }, icon = { Text("⌁") }, label = { Text("Wi-Fi okolí") })
                 NavigationBarItem(selectedTab == 1, { selectedTab = 1 }, icon = { Text("⌖") }, label = { Text("Zařízení") })
-                NavigationBarItem(selectedTab == 2, { selectedTab = 2 }, icon = { Text("ⓘ") }, label = { Text("Návod") })
+                NavigationBarItem(selectedTab == 2, { selectedTab = 2 }, icon = { Text("ᛒ") }, label = { Text("Bluetooth") })
+                NavigationBarItem(selectedTab == 3, { selectedTab = 3 }, icon = { Text("ⓘ") }, label = { Text("Návod") })
             }
         }
     ) { padding ->
@@ -239,7 +243,7 @@ private fun WifiAnalyzerScreen(context: Context) {
                                     permissionRequest.launch(permissions.toTypedArray())
                                 } else beginScan()
                             }) { Text(if (scanning) "Skenuji…" else "⌕  Skenovat okolní Wi-Fi") }
-                            if (scanning) LinearProgressIndicator(Modifier.fillMaxWidth())
+                            if (scanning) ScanActivityIndicator("SKENOVÁNÍ WI-FI", "Naslouchám výsledkům okolních přístupových bodů…")
                             Text(message, style = MaterialTheme.typography.bodySmall)
                             Text("Poslední sken: " + lastScan, style = MaterialTheme.typography.labelSmall)
                         }
@@ -255,6 +259,8 @@ private fun WifiAnalyzerScreen(context: Context) {
             }
         } else if (selectedTab == 1) {
             LanDevicesScreen(context, Modifier.fillMaxSize().padding(padding).padding(16.dp))
+        } else if (selectedTab == 2) {
+            BluetoothScreen(context, Modifier.fillMaxSize().padding(padding).padding(16.dp))
         } else Guide(Modifier.fillMaxSize().padding(padding).padding(16.dp))
     }
 }
@@ -390,6 +396,7 @@ private fun LanDevicesScreen(context: Context, modifier: Modifier = Modifier) {
                             }
                         }
                     ) { Text(if (scanning) "Testuji zařízení…" else "⌕  Vyhledat zařízení v síti") }
+                    if (scanning) ScanActivityIndicator("NETWORK DISCOVERY", "Prověřuji lokální adresy a dostupné služby…")
                     if (scanning && total > 0) {
                         LinearProgressIndicator(progress = { progress.toFloat() / total.coerceAtLeast(1) }, modifier = Modifier.fillMaxWidth())
                         Text("$progress / $total adres", style = MaterialTheme.typography.labelSmall)
