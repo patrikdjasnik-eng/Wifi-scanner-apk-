@@ -71,13 +71,12 @@ object NetworkServiceDiscovery {
         }
     }
 
-    private suspend fun discoverMdns(context: Context): List<ServiceObservation> = coroutineScope {
-        val manager = context.getSystemService(Context.NSD_SERVICE) as? NsdManager ?: return@coroutineScope emptyList()
-        serviceTypes.map { type ->
-            async {
-                discoverMdnsType(manager, type)
-            }
-        }.awaitAll().flatten()
+    private suspend fun discoverMdns(context: Context): List<ServiceObservation> {
+        val manager = context.getSystemService(Context.NSD_SERVICE) as? NsdManager ?: return emptyList()
+        val results = mutableListOf<ServiceObservation>()
+        // NSD resolve požadavky procházíme sekvenčně kvůli limitům Android NsdManager.
+        for (type in serviceTypes) results += discoverMdnsType(manager, type)
+        return results
     }
 
     private suspend fun discoverMdnsType(manager: NsdManager, type: String): List<ServiceObservation> {
