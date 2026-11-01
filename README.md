@@ -48,12 +48,12 @@ Na kartě **Zařízení** lze spustit test dostupnosti hostů v IPv4 podsíti ak
 - zjistí IPv4 adresu a prefix aktivního rozhraní přes Android Connectivity API;
 - automaticky vynechá vlastní IP adresy telefonu;
 - z bezpečnostních důvodů přijímá automatický rozsah pouze /24 až /30 (nejvýše 254 host adres);
-- testuje adresy souběžně s omezením počtu souběžných požadavků;
+- testuje adresy souběžně s omezením počtu souběžných požadavků;\n- kombinuje systémový test dostupnosti s omezeným TCP connect ověřením běžných portů (22, 53, 80, 139, 443, 445, 554, 3389, 8080);
 - vypíše pouze hosty, u kterých systémový test dostupnosti uspěl;
 - umožní zkopírovat IP adresu nalezeného zařízení.
 
 ### Důležitá omezení detekce
 
-Implementace používá `InetAddress.isReachable()`. Android negarantuje, že tato metoda provede čistý ICMP Echo Request; podle systému a oprávnění může použít jiný mechanismus dostupnosti. Výsledek proto označujeme jako **test dostupnosti**, nikoli jako garantovaný ICMP ping. Firewall, izolace klientů na Wi-Fi, spánek zařízení nebo blokování echo odpovědí mohou způsobit falešně negativní výsledek. Zařízení, které neodpoví, nemusí být vypnuté.
+Implementace kombinuje `InetAddress.isReachable()` s TCP connect testy vybraných běžných portů. Android negarantuje, že `isReachable()` provede čistý ICMP Echo Request; podle systému a oprávnění může použít jiný mechanismus dostupnosti. TCP odpověď potvrzuje dostupnost konkrétní služby, nikoli ICMP ping. Výsledek proto označujeme jako **detekci dostupného hostitele**, nikoli jako garantovaný ICMP ping. Firewall, izolace klientů na Wi-Fi, spánek zařízení nebo blokování echo odpovědí mohou způsobit falešně negativní výsledek. Zařízení, které neodpoví, nemusí být vypnuté.
 
 Automatické prohledávání širších sítí než /24 je záměrně odmítnuto. Sken používej pouze v síti, kterou vlastníš nebo máš výslovné oprávnění spravovat.
