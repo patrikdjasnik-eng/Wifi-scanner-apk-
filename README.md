@@ -1,20 +1,35 @@
-# AirCrack Mobile — Wi-Fi & Network Analyzer
+# AirCrack Mobile — Wi-Fi analyzátor pro Android
 
-Android aplikace pro diagnostiku vlastní Wi-Fi/LAN sítě a offline analýzu PCAP souborů.
+## Funkce
+- Skutečné výsledky Wi-Fi skenu získané přes Android Wi-Fi API.
+- SSID, BSSID, RSSI, síla signálu, frekvence, pásmo, kanál, šířka kanálu a bezpečnostní režim.
+- Hrubý matematický odhad vzdálenosti z RSSI.
+- Český návod přímo v aplikaci.
+- Výsledky jsou lokální a neposílají se na server.
 
-## Funkce první verze
-- Informace o připojení Wi-Fi (SSID, BSSID podle oprávnění Androidu, IP, gateway, maska, RSSI, frekvence, link speed).
-- Diagnostika dostupnosti hostů v lokální podsíti pomocí omezeného TCP connect checku.
-- Ruční rozsah IP adres, limit počtu hostů a timeout.
-- Offline import PCAP/PCAPNG souborů a základní metadata paketů.
-- Export výsledků do JSON/CSV.
-- Žádné skryté skenování, žádné útoky, žádné zachytávání cizího provozu.
+## Instalace a první spuštění
+1. Nainstaluj APK z GitHub Actions.
+2. Zapni Wi-Fi v telefonu.
+3. Otevři kartu **Wi-Fi okolí**.
+4. Stiskni **Skenovat okolní Wi-Fi**.
+5. Povol systémová oprávnění. Android obvykle vyžaduje oprávnění polohy pro seznam okolních sítí; novější verze mohou požadovat také zařízení v okolí.
+6. Počkej na výsledky. Android omezuje četnost skenů, proto při odmítnutí počkej a opakuj později.
 
-## Platformní omezení
-Android bez rootu neposkytuje běžné aplikaci univerzální přístup k monitor mode ani libovolný raw packet capture. Aplikace proto analyzuje PCAP soubory, které uživatel vybere, a neposkytuje falešný slib plnohodnotného Wiresharku. Aktivní kontroly jsou omezené na vlastní lokální síť a uživatelem zadaný rozsah.
+## Jak číst výsledky
+### RSSI
+RSSI je síla přijatého signálu v dBm. Hodnoty jsou záporné; −45 dBm je silnější než −75 dBm. Orientačně: −50 dBm a lepší výborný, −51 až −60 velmi dobrý, −61 až −67 dobrý, −68 až −75 slabší, pod −75 slabý.
 
-## Build
-GitHub Actions sestaví debug APK při každém pushi do `main`. Release APK vyžaduje stabilní signing keystore a GitHub Actions secrets.
+### Odhad vzdálenosti
+Výpočet je pouze orientační: referenční úroveň −40 dBm ve vzdálenosti 1 m a exponent útlumu 2,7. Skutečný výkon vysílače, antény, zdi, odrazy a rušení způsobují velké odchylky. Není to GPS, triangulace ani lokalizace osob.
 
-## Oprávnění
-Aplikace vyžaduje jen síťový přístup, stav Wi-Fi/lokace podle verze Androidu a výběr souborů přes systémový picker. Nepotřebuje root.
+### Pásma a kanály
+2,4 GHz obvykle lépe prochází překážkami, ale bývá více zarušené. 5 GHz nabízí vyšší kapacitu na kratší vzdálenost. 6 GHz vyžaduje kompatibilní telefon i router. Kanál je odvozen z frekvence hlášené Androidem.
+
+### Zabezpečení
+Zobrazuje se bezpečnostní schopnost oznámená přístupovým bodem. WPA3 je preferované, WPA2 běžné, WEP zastaralé a otevřená síť neposkytuje Wi-Fi šifrování. Aplikace neověřuje sílu hesla ani zranitelnost routeru.
+
+## Omezení Androidu
+Android omezuje četnost skenování kvůli baterii a soukromí. Výsledky mohou být zastaralé, skryté SSID se mohou zobrazit bez názvu a dostupná pásma závisejí na telefonu a regionálních pravidlech. Běžná aplikace bez rootu nemá univerzální monitor mode ani neomezený raw packet capture; aplikace proto netvrdí, že je plnohodnotným Wiresharkem nebo Aircrack-ng.
+
+## Bezpečnost
+Používej diagnostiku pouze ve vlastní síti nebo se souhlasem jejího provozovatele.
