@@ -590,6 +590,15 @@ private fun LanDevicesScreen(context: Context, modifier: Modifier = Modifier) {
     var own by remember { mutableStateOf<Set<String>>(LocalAddressExclusion.currentAddresses(context)) }
     var status by remember { mutableStateOf("Skenuje se pouze aktivní lokální IPv4 podsíť. Vlastní IP telefonu je vynechána.") }
     var lastReport by remember { mutableStateOf("Zatím nebyl vytvořen žádný report.") }
+    var profile by remember { mutableStateOf(LanScanProfile.QUICK) }
+    var filter by remember { mutableStateOf("") }
+    var favoritesOnly by remember { mutableStateOf(false) }
+    var inventoryRefresh by remember { mutableIntStateOf(0) }
+    val inventory = remember(inventoryRefresh) { NetworkInventory.all(context) }
+    val visibleDevices = devices.filter { device ->
+        val meta = inventory[device.address] ?: InventoryMetadata()
+        (!favoritesOnly || meta.favorite) && (filter.isBlank() || listOf(device.address, device.hostname, device.reverseHostname, device.netbiosName, device.advertisedName, meta.alias, DeviceClassifier.classify(device.hostname ?: device.reverseHostname ?: device.advertisedName, device.openPorts, device.serviceTypes).category).any { it?.contains(filter, true) == true })
+    }.sortedWith(compareByDescending<DiscoveredDevice> { inventory[it.address]?.favorite == true }.thenBy { it.address })
 
     LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
@@ -599,6 +608,12 @@ private fun LanDevicesScreen(context: Context, modifier: Modifier = Modifier) {
                     Text("Vícefázové lokální discovery: systémová dostupnost, TCP služby, mDNS / Bonjour a SSDP / UPnP. Bez rootu a bez aplikačních payloadů.")
                     Text("Vlastní IP: " + (own.sorted().joinToString() .ifBlank { "nezjištěna" }), style = MaterialTheme.typography.bodySmall)
                     Text("Rozsah: " + subnet, style = MaterialTheme.typography.bodySmall)
+                    Text("Profil skenování", fontWeight = FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = profile == LanScanProfile.QUICK, onClick = { profile = LanScanProfile.QUICK }, label = { Text("Rychlý") })
+                        FilterChip(selected = profile == LanScanProfile.DEEP, onClick = { profile = LanScanProfile.DEEP }, label = { Text("Hluboký") })
+                    }
+                    Text(if (profile == LanScanProfile.QUICK) "19 vybraných TCP portů + mDNS/UPnP a doplňkové názvy." else "36 TCP portů + mDNS/UPnP a doplňkové názvy. Delší sken.", style = MaterialTheme.typography.labelSmall)
                     Button(
                         enabled = !scanning,
                         modifier = Modifier.fillMaxWidth(),
@@ -611,11 +626,12 @@ private fun LanDevicesScreen(context: Context, modifier: Modifier = Modifier) {
                             status = "Zjišťuji rozsah a testuji dostupnost zařízení…"
                             scope.launch {
                                 try {
-                                    val result = LanDiscovery.scan(context) { done, count ->
+                                    val result = LanDiscovery.scan(context, profile) { done, count ->
                                         progress = done
                                         total = count
                                     }
                                     devices = result.devices
+                                    inventoryRefresh++
                                     own = result.ownAddresses
                                     subnet = result.subnet
                                     val privacyEnabled = context.getSharedPreferences("privacy", Context.MODE_PRIVATE).getBoolean("stealth_mode", true)
@@ -659,6 +675,16 @@ private fun LanDevicesScreen(context: Context, modifier: Modifier = Modifier) {
                     val mobileCount = devices.count { DeviceClassifier.classify(it.hostname ?: it.advertisedName, it.openPorts, it.serviceTypes).category.contains("mobilní", true) || DeviceClassifier.classify(it.hostname ?: it.advertisedName, it.openPorts, it.serviceTypes).category.contains("Android", true) }
                     Text("Možná mobilní zařízení: $mobileCount • Ostatní / neurčená: ${devices.size - mobileCount}", style = MaterialTheme.typography.bodySmall)
                     Text("Zjištěné služby: ${devices.sumOf { it.openPorts.size }} otevřených TCP portů • ${devices.sumOf { it.serviceTypes.size }} mDNS / UPnP identifikací.", style = MaterialTheme.typography.bodySmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(enabled = devices.isNotEmpty(), onClick = {
+                            val share = Intent(Intent.ACTION_SEND).setType("application/json").putExtra(Intent.EXTRA_SUBJECT, "RabbitHollow LAN inventář").putExtra(Intent.EXTRA_TEXT, NetworkExport.json(devices, subnet))
+                            context.startActivity(Intent.createChooser(share, "Sdílet JSON inventář"))
+                        }, modifier = Modifier.weight(1f)) { Text("Export JSON") }
+                        OutlinedButton(enabled = devices.isNotEmpty(), onClick = {
+                            val share = Intent(Intent.ACTION_SEND).setType("text/csv").putExtra(Intent.EXTRA_SUBJECT, "RabbitHollow LAN inventář CSV").putExtra(Intent.EXTRA_TEXT, NetworkExport.csv(devices))
+                            context.startActivity(Intent.createChooser(share, "Sdílet CSV inventář"))
+                        }, modifier = Modifier.weight(1f)) { Text("Export CSV") }
+                    }
                     Text("Ethical World Markdown Vault", fontWeight = FontWeight.Bold)
                     Text("Poslední report: " + lastReport, style = MaterialTheme.typography.bodySmall)
                     Text("Reporty se ukládají automaticky po každém dokončeném skenu do privátního úložiště aplikace.", style = MaterialTheme.typography.labelSmall)
@@ -668,25 +694,43 @@ private fun LanDevicesScreen(context: Context, modifier: Modifier = Modifier) {
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Odpovídající zařízení", fontWeight = FontWeight.Bold)
-                Text(devices.size.toString())
+                Text(visibleDevices.size.toString() + " / " + devices.size)
             }
         }
-        items(devices, key = { it.address }) { device ->
+        item {
+            OutlinedTextField(value = filter, onValueChange = { filter = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Hledat IP, hostname, NetBIOS, službu nebo vlastní název") }, singleLine = true)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                FilterChip(selected = favoritesOnly, onClick = { favoritesOnly = !favoritesOnly }, label = { Text("Pouze oblíbená") })
+                Spacer(Modifier.width(8.dp))
+                Text("Oblíbená zařízení jsou řazena první", style = MaterialTheme.typography.labelSmall)
+            }
+        }
+        items(visibleDevices, key = { it.address }) { device ->
+            var alias by remember(device.address, inventoryRefresh) { mutableStateOf(inventory[device.address]?.alias.orEmpty()) }
+            var notes by remember(device.address, inventoryRefresh) { mutableStateOf(inventory[device.address]?.notes.orEmpty()) }
+            var favorite by remember(device.address, inventoryRefresh) { mutableStateOf(inventory[device.address]?.favorite == true) }
             ElevatedCard {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(device.hostname ?: device.advertisedName ?: "Síťové zařízení", fontWeight = FontWeight.SemiBold)
+                            Text(alias.ifBlank { device.hostname ?: device.reverseHostname ?: device.netbiosName ?: device.advertisedName ?: "Síťové zařízení" }, fontWeight = FontWeight.SemiBold)
                             Text(device.address, style = MaterialTheme.typography.bodyMedium)
                         }
-                        Text("Dostupné", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        TextButton(onClick = {
+                            favorite = !favorite
+                            NetworkInventory.update(context, device.address, InventoryMetadata(alias, favorite, notes))
+                            inventoryRefresh++
+                        }) { Text(if (favorite) "★" else "☆") }
                     }
                     val identity = DeviceClassifier.classify(device.hostname ?: device.advertisedName, device.openPorts, device.serviceTypes)
                     Text(identity.category, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text("Výrobce: " + identity.vendor + " • " + identity.confidence + " jistota", style = MaterialTheme.typography.bodySmall)
                     Text("Identifikace: " + identity.model, style = MaterialTheme.typography.bodySmall)
                     Text(identity.evidence.joinToString(" "), style = MaterialTheme.typography.labelSmall)
-                    Text(device.method + (device.latencyMs?.let { " • ${it} ms celkem" } ?: ""), style = MaterialTheme.typography.labelSmall)
+                    Text(device.method + (device.latencyMs?.let { " • ${it} ms sondování" } ?: ""), style = MaterialTheme.typography.labelSmall)
+                    device.connectLatencyMs?.let { Text("TCP connect odezva: " + it + " ms (nejrychlejší úspěšné spojení)", style = MaterialTheme.typography.labelSmall) }
+                    device.reverseHostname?.let { Text("Reverse DNS: " + it, style = MaterialTheme.typography.bodySmall) }
+                    device.netbiosName?.let { Text("NetBIOS: " + it, style = MaterialTheme.typography.bodySmall) }
                     if (device.serviceHints.isNotEmpty()) Text("Rozpoznané služby: " + device.serviceHints.joinToString(" • "), style = MaterialTheme.typography.bodySmall)
                     if (device.discoverySources.isNotEmpty()) Text("Zdroje identifikace: " + device.discoverySources.joinToString(" • "), style = MaterialTheme.typography.labelSmall)
                     if (device.advertisedName != null) Text("Inzerovaný název služby: " + device.advertisedName, style = MaterialTheme.typography.labelSmall)
@@ -695,7 +739,13 @@ private fun LanDevicesScreen(context: Context, modifier: Modifier = Modifier) {
                         else "Otevřené TCP porty: " + device.openPorts.joinToString(),
                         style = MaterialTheme.typography.bodySmall
                     )
+                    OutlinedTextField(value = alias, onValueChange = { alias = it.take(80) }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Vlastní název zařízení") })
+                    OutlinedTextField(value = notes, onValueChange = { notes = it.take(500) }, modifier = Modifier.fillMaxWidth(), minLines = 1, maxLines = 3, label = { Text("Poznámka k zařízení") })
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = {
+                            NetworkInventory.update(context, device.address, InventoryMetadata(alias, favorite, notes))
+                            inventoryRefresh++
+                        }) { Text("Uložit inventář") }
                         OutlinedButton(onClick = {
                             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                             clipboard.setPrimaryClip(ClipData.newPlainText("IP adresa", device.address))
