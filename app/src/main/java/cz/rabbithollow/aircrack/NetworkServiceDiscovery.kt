@@ -32,14 +32,12 @@ data class ServiceObservation(
  * Implementace je původní a používá veřejná Android/Java API; nevyžaduje root.
  */
 object NetworkServiceDiscovery {
-    private const val DISCOVERY_WINDOW_MS = 1_800L
+    private const val DISCOVERY_WINDOW_MS = 1_200L
     private const val SSDP_WINDOW_MS = 1_800L
     private const val SSDP_GROUP = "239.255.255.250"
     private const val SSDP_PORT = 1900
 
     private val serviceTypes = listOf(
-        "_http._tcp.",
-        "_https._tcp.",
         "_ssh._tcp.",
         "_smb._tcp.",
         "_ipp._tcp.",
@@ -84,38 +82,56 @@ object NetworkServiceDiscovery {
 
     private suspend fun discoverMdnsType(manager: NsdManager, type: String): List<ServiceObservation> {
         val found = ConcurrentHashMap<String, ServiceObservation>()
+        val queue = java.util.concurrent.ConcurrentLinkedQueue<NsdServiceInfo>()
+        val resolving = AtomicBoolean(false)
         val stopped = AtomicBoolean(false)
-        val listener = object : NsdManager.DiscoveryListener {
-            override fun onDiscoveryStarted(serviceType: String) = Unit
+        lateinit var resolveNext: () -> Unit
 
-            override fun onServiceFound(serviceInfo: NsdServiceInfo) {
-                if (!serviceInfo.serviceType.contains(type.removeSuffix("."), ignoreCase = true)) return
-                runCatching {
-                    manager.resolveService(serviceInfo, object : NsdManager.ResolveListener {
-                        override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) = Unit
+        resolveNext = {
+            val next = if (resolving.compareAndSet(false, true)) queue.poll() else null
+            if (next == null) {
+                resolving.set(false)
+            } else {
+                try {
+                    manager.resolveService(next, object : NsdManager.ResolveListener {
+                        override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) {
+                            resolving.set(false)
+                            resolveNext()
+                        }
 
                         override fun onServiceResolved(info: NsdServiceInfo) {
-                            val host = info.host
-                            val address = (host as? Inet4Address)?.hostAddress ?: return
-                            val key = "$address|${info.serviceType}|${info.serviceName}"
-                            found[key] = ServiceObservation(
-                                address = address,
-                                advertisedName = info.serviceName.takeIf { it.isNotBlank() },
-                                serviceType = info.serviceType.trimEnd('.'),
-                                source = "mDNS / DNS-SD",
-                                detail = "TCP port ${info.port}"
-                            )
+                            val address = (info.host as? Inet4Address)?.hostAddress
+                            if (address != null) {
+                                val key = "$address|${info.serviceType}|${info.serviceName}"
+                                found[key] = ServiceObservation(
+                                    address = address,
+                                    advertisedName = info.serviceName.takeIf { it.isNotBlank() },
+                                    serviceType = info.serviceType.trimEnd('.'),
+                                    source = "mDNS / DNS-SD",
+                                    detail = "TCP port ${info.port}"
+                                )
+                            }
+                            resolving.set(false)
+                            resolveNext()
                         }
                     })
+                } catch (_: Exception) {
+                    resolving.set(false)
+                    resolveNext()
                 }
             }
+        }
 
+        val listener = object : NsdManager.DiscoveryListener {
+            override fun onDiscoveryStarted(serviceType: String) = Unit
+            override fun onServiceFound(serviceInfo: NsdServiceInfo) {
+                if (!serviceInfo.serviceType.contains(type.removeSuffix("."), ignoreCase = true)) return
+                queue.offer(serviceInfo)
+                resolveNext()
+            }
             override fun onServiceLost(serviceInfo: NsdServiceInfo) = Unit
             override fun onDiscoveryStopped(serviceType: String) = Unit
-            override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
-                stopped.set(true)
-                runCatching { manager.stopServiceDiscovery(this) }
-            }
+            override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) { stopped.set(true) }
             override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {
                 stopped.set(true)
                 runCatching { manager.stopServiceDiscovery(this) }
@@ -128,21 +144,19 @@ object NetworkServiceDiscovery {
         } catch (_: Exception) {
             // NSD nemusí být dostupné na každém zařízení nebo síťovém rozhraní.
         } finally {
-            if (stopped.compareAndSet(false, true)) {
-                runCatching { manager.stopServiceDiscovery(listener) }
-            }
+            if (stopped.compareAndSet(false, true)) runCatching { manager.stopServiceDiscovery(listener) }
         }
-        found.values.toList()
+        return found.values.toList()
     }
 
     private suspend fun discoverSsdp(): List<ServiceObservation> = withContext(Dispatchers.IO) {
         val found = linkedMapOf<String, ServiceObservation>()
         val request = (
-            "M-SEARCH * HTTP/1.1\\r\\n" +
-                "HOST: $SSDP_GROUP:$SSDP_PORT\\r\\n" +
-                "MAN: \"ssdp:discover\"\\r\\n" +
-                "MX: 1\\r\\n" +
-                "ST: ssdp:all\\r\\n\\r\\n"
+            "M-SEARCH * HTTP/1.1\r\n" +
+                "HOST: $SSDP_GROUP:$SSDP_PORT\r\n" +
+                "MAN: \"ssdp:discover\"\r\n" +
+                "MX: 1\r\n" +
+                "ST: ssdp:all\r\n\r\n"
             ).toByteArray(Charsets.US_ASCII)
 
         try {
@@ -165,7 +179,7 @@ object NetworkServiceDiscovery {
                         val key = "$address|$st"
                         found[key] = ServiceObservation(
                             address = address,
-                            advertisedName = usn?.substringAfter("::", "")?.takeIf { it.isNotBlank() },
+                            advertisedName = null,
                             serviceType = st,
                             source = "SSDP / UPnP",
                             detail = server?.take(180)
