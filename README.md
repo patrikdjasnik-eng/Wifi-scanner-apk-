@@ -43,25 +43,29 @@ Důležité: aktuální verze zatím neobsahuje aktivní LAN IP skener. Detekce 
 
 ## Objevování zařízení v lokální síti
 
-Na kartě **LAN** lze spustit vícefázové zjišťování dostupných hostů v IPv4 podsíti aktuálního síťového připojení telefonu. Aplikace:
+Na kartě **Zařízení** lze spustit vícezdrojové discovery aktivní IPv4 podsítě. Aplikace slučuje výsledky podle IPv4 adresy a používá několik nezávislých metod:
 
-- zjistí IPv4 adresu a prefix aktivního rozhraní přes Android Connectivity API;
-- automaticky vynechá vlastní IP adresy telefonu;
-- z bezpečnostních důvodů přijímá automatický rozsah pouze /24 až /30 (nejvýše 254 host adres);
-- testuje adresy souběžně s omezením počtu souběžných požadavků;\n- kombinuje systémový test dostupnosti s TCP connect sondami 36 běžných portů pro správu, sdílení, tisk, multimédia a některé mobilní služby;
-- vypíše hosty, kteří odpověděli systémovým testem dostupnosti **nebo** přijali TCP spojení na některém testovaném portu;
-- umožní zkopírovat IP adresu nalezeného zařízení.
+- systémový test dostupnosti přes `InetAddress.isReachable()`;
+- 36 omezených TCP connect sond běžných služeb;
+- rozpoznání aktivního TCP odmítnutí (connection refused), které může potvrdit, že hostitel odpovídá, i když na portu neběží služba;
+- Android NSD pro mDNS / DNS-SD (například AirPlay, Google Cast, tisk, SSH, SMB, HomeKit a Matter);
+- SSDP / UPnP multicast pro síťové brány, multimediální přehrávače a další kompatibilní zařízení.
+
+Sken je omezen na aktivní IPv4 podsíť /24 až /30 a vynechává vlastní IP telefonu. TCP sondy pouze navazují spojení a ihned je zavírají; neposílají aplikační payloady. mDNS a SSDP jsou doplňkové pasivně-odpovědní discovery protokoly v lokální síti. Android multicast lock je držen pouze po dobu discovery a následně uvolněn.
 
 ### Důležitá omezení detekce
 
-Implementace kombinuje `InetAddress.isReachable()` s TCP connect sondami 36 vybraných portů. Android negarantuje, že `isReachable()` provede čistý ICMP Echo Request; podle systému a oprávnění může použít jiný mechanismus dostupnosti. TCP odpověď potvrzuje dostupnost konkrétní služby, nikoli ICMP ping. Výsledek proto označujeme jako **detekci dostupného hostitele**, nikoli jako garantovaný ICMP ping. Sondy pouze navazují a ihned zavírají TCP spojení; neposílají aplikační payloady. Paralelismus je omezen zvlášť pro hosty a porty. Firewall, izolace klientů na Wi-Fi, spánek zařízení nebo blokování echo odpovědí mohou způsobit falešně negativní výsledek. Zařízení, které neodpoví, nemusí být vypnuté.
+Android negarantuje, že `InetAddress.isReachable()` provede čistý ICMP Echo Request. TCP connection refused je užitečná indicie, ale může pocházet také z firewallu. mDNS/SSDP funguje pouze pokud zařízení službu oznamuje a síť multicast nepřekáží. Wi-Fi izolace klientů, VLAN, VPN a firewall mohou zařízení skrýt. Výsledek proto není úplný seznam všech klientů routeru.
 
-Automatické prohledávání širších sítí než /24 je záměrně odmítnuto. Sken používej pouze v síti, kterou vlastníš nebo máš výslovné oprávnění spravovat.
+Běžná aplikace bez rootu nemá univerzální přístup k ARP/neighbour tabulce, MAC adresám ostatních klientů ani seznamu klientů routeru. MAC/OUI výrobce se proto nezobrazuje, pokud ho Android skutečně neposkytne. Inzerovaný název mDNS služby není automaticky hostname ani model zařízení.
+
+### Identifikace zařízení
+
+Klasifikace používá hostname, otevřené TCP porty a oznámené mDNS/UPnP typy služeb. Konkrétní model nebo výrobce se neodvozuje z pouhého čísla portu. Každý výsledek zobrazuje zdroje identifikace a dostupné indicie; heuristické závěry nejsou prezentovány jako ověřená identita. Zařízení připojená pouze přes Bluetooth se v IP skenu nemusí objevit.
+
+Sken používej pouze v síti, kterou vlastníš nebo máš výslovné oprávnění spravovat.
 
 
-## Identifikace zařízení
-
-Aplikace při zobrazení výsledků používá konzervativní heuristiky nad hostname a otevřenými TCP porty. Zobrazuje také názvy služeb odvozené z portů a souhrnný počet možných mobilních zařízení, pokud tomu odpovídají indicie (například hostname nebo porty 5555/62078). Tyto indicie nejsou důkazem konkrétního operačního systému, výrobce ani modelu. MAC/OUI identifikace závisí na omezeních Androidu; mDNS/Bonjour a SSDP/UPnP discovery jsou implementované jako doplňkové zdroje. Zařízení připojená pouze přes Bluetooth (například některá bezdrátová sluchátka) se v IP skenu nemusí objevit vůbec.
 
 ## Ethical World Markdown Vault
 
