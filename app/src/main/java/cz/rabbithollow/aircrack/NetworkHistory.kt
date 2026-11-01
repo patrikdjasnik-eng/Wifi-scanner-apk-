@@ -65,11 +65,17 @@ object NetworkHistory {
                 .put("lastSeen", now)
                 .put("lastPorts", JSONArray(device.openPorts))
                 .put("observations", (previous?.optInt("observations", 0) ?: 0) + 1)
+                .put("consecutiveMisses", 0)
                 .put("missing", false)
         }
 
+        // Jeden neúplný sken není důkaz odpojení. Vyžadujeme dvě po sobě jdoucí pozorování.
         seenBefore.filterNot { it in currentlySeen }.forEach { address ->
-            records[address]?.put("missing", true)
+            val record = records[address] ?: return@forEach
+            val misses = record.optInt("consecutiveMisses", 0) + 1
+            record.put("consecutiveMisses", misses)
+            record.put("missing", misses >= 2)
+            record.put("lastNotObserved", now)
         }
 
         val ordered = records.values.sortedByDescending { it.optLong("lastSeen", 0L) }.take(MAX_HOSTS)
