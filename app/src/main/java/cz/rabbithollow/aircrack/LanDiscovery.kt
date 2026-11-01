@@ -26,8 +26,13 @@ data class DiscoveredDevice(
     val serviceTypes: List<String> = emptyList(),
     val discoverySources: List<String> = emptyList(),
     val advertisedName: String? = null,
-    val tcpRejected: Boolean = false
+    val tcpRejected: Boolean = false,
+    val reverseHostname: String? = null,
+    val netbiosName: String? = null,
+    val connectLatencyMs: Long? = null
 )
+
+enum class LanScanProfile { QUICK, DEEP }
 
 data class LanScanResult(
     val subnet: String,
@@ -54,6 +59,8 @@ object LanDiscovery {
         8883, 8888, 9000, 9100, 32400
     )
 
+    private val quickPorts = listOf(22, 53, 80, 443, 445, 554, 631, 1883, 3389, 5000, 5555, 5900, 7000, 8008, 8009, 8080, 8443, 9100, 32400)
+
     private val serviceNames = mapOf(
         22 to "SSH", 23 to "Telnet", 53 to "DNS", 80 to "HTTP",
         81 to "HTTP-alt", 135 to "MS RPC", 139 to "NetBIOS",
@@ -71,7 +78,7 @@ object LanDiscovery {
         32400 to "Plex Media Server (možné)"
     )
 
-    suspend fun scan(context: Context, onProgress: (Int, Int) -> Unit = { _, _ -> }): LanScanResult =
+    suspend fun scan(context: Context, profile: LanScanProfile = LanScanProfile.QUICK, onProgress: (Int, Int) -> Unit = { _, _ -> }): LanScanResult =
         withContext(Dispatchers.IO) {
             val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
             val network = connectivity.activeNetwork ?: error("Telefon není připojen k aktivní síti.")
@@ -104,12 +111,13 @@ object LanDiscovery {
             val subnet = "${number(networkNumber)}/$prefix"
             val hostSemaphore = Semaphore(MAX_PARALLEL_HOSTS)
             val portSemaphore = Semaphore(MAX_PARALLEL_PORTS)
+            val selectedPorts = if (profile == LanScanProfile.DEEP) portsToCheck else quickPorts
             var completed = 0
             val found = coroutineScope {
                 candidates.map { address ->
                     async(Dispatchers.IO) {
                         hostSemaphore.withPermit {
-                            val result = probe(address, portSemaphore)
+                            val result = probe(address, portSemaphore, selectedPorts)
                             val current = synchronized(this@LanDiscovery) { ++completed }
                             onProgress(current, candidates.size)
                             result
@@ -152,32 +160,34 @@ object LanDiscovery {
                         )
                     }
                 }
-            LanScanResult(subnet, own, merged.values.sortedBy { it.address }, candidates.size)
+            val enriched = NetworkEnrichment.enrich(merged.values.sortedBy { it.address })
+            LanScanResult(subnet, own, enriched, candidates.size)
         }
 
-    private suspend fun probe(address: String, portSemaphore: Semaphore): DiscoveredDevice? = coroutineScope {
+    private suspend fun probe(address: String, portSemaphore: Semaphore, ports: List<Int>): DiscoveredDevice? = coroutineScope {
         val startedAt = System.nanoTime()
         val reachability = async(Dispatchers.IO) {
             runCatching { InetAddress.getByName(address).isReachable(700) }.getOrDefault(false)
         }
-        val portResults = portsToCheck.map { port ->
+        val portResults = ports.map { port ->
             async(Dispatchers.IO) {
                 portSemaphore.withPermit {
                     try {
                         Socket().use { socket ->
                             socket.connect(InetSocketAddress(address, port), CONNECT_TIMEOUT_MS)
                         }
-                        port to false
+                        Triple(port, false, ((System.nanoTime() - started) / 1_000_000L).coerceAtLeast(0L))
                     } catch (_: ConnectException) {
                         // Aktivní TCP RST/odmítnutí je také známka, že cesta k hostu odpovídá.
-                        null to true
+                        Triple(null, true, null)
                     } catch (_: Exception) {
-                        null to false
+                        Triple(null, false, null)
                     }
                 }
             }
         }.awaitAll()
         val openPorts = portResults.mapNotNull { it.first }.distinct().sorted()
+        val connectLatency = portResults.mapNotNull { it.third }.minOrNull()
         val tcpRejected = portResults.any { it.second }
         val reachable = reachability.await()
         if (!reachable && openPorts.isEmpty() && !tcpRejected) return@coroutineScope null
@@ -195,7 +205,8 @@ object LanDiscovery {
             openPorts = openPorts,
             serviceHints = openPorts.mapNotNull(serviceNames::get),
             latencyMs = elapsed,
-            tcpRejected = tcpRejected
+            tcpRejected = tcpRejected,
+            connectLatencyMs = connectLatency
         )
     }
 
