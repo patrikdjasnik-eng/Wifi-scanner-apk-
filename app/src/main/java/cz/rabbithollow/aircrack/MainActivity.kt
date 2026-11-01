@@ -655,7 +655,8 @@ private fun LanDevicesScreen(context: Context, modifier: Modifier = Modifier) {
                     Text(status, style = MaterialTheme.typography.bodySmall)
                     HorizontalDivider()
                     Text("Výsledek identifikace", fontWeight = FontWeight.Bold)
-                    Text("Klasifikace vychází pouze z hostname a otevřených portů. Výrobce ani model nelze z těchto indicií spolehlivě potvrdit.", style = MaterialTheme.typography.labelSmall)\n                    val mobileCount = devices.count { DeviceClassifier.classify(it.hostname, it.openPorts).category.contains("mobilní", true) || DeviceClassifier.classify(it.hostname, it.openPorts).category.contains("Android", true) }
+                    Text("Klasifikace vychází pouze z hostname a otevřených portů. Výrobce ani model nelze z těchto indicií spolehlivě potvrdit.", style = MaterialTheme.typography.labelSmall)
+                    val mobileCount = devices.count { DeviceClassifier.classify(it.hostname, it.openPorts).category.contains("mobilní", true) || DeviceClassifier.classify(it.hostname, it.openPorts).category.contains("Android", true) }
                     Text("Možná mobilní zařízení: $mobileCount • Ostatní / neurčená: ${devices.size - mobileCount}", style = MaterialTheme.typography.bodySmall)
                     Text("Zjištěné služby: ${devices.sumOf { it.openPorts.size }} otevřených TCP portů napříč nalezenými hosty.", style = MaterialTheme.typography.bodySmall)
                     Text("Ethical World Markdown Vault", fontWeight = FontWeight.Bold)
@@ -685,7 +686,8 @@ private fun LanDevicesScreen(context: Context, modifier: Modifier = Modifier) {
                     Text("Výrobce: " + identity.vendor + " • " + identity.confidence + " jistota", style = MaterialTheme.typography.bodySmall)
                     Text("Identifikace: " + identity.model, style = MaterialTheme.typography.bodySmall)
                     Text(identity.evidence.joinToString(" "), style = MaterialTheme.typography.labelSmall)
-                    Text(device.method + (device.latencyMs?.let { " • ${it} ms celkem" } ?: ""), style = MaterialTheme.typography.labelSmall)\n                    if (device.serviceHints.isNotEmpty()) Text("Rozpoznané služby: " + device.serviceHints.joinToString(" • "), style = MaterialTheme.typography.bodySmall)
+                    Text(device.method + (device.latencyMs?.let { " • ${it} ms celkem" } ?: ""), style = MaterialTheme.typography.labelSmall)
+                    if (device.serviceHints.isNotEmpty()) Text("Rozpoznané služby: " + device.serviceHints.joinToString(" • "), style = MaterialTheme.typography.bodySmall)
                     Text(
                         if (device.openPorts.isEmpty()) "Zjištěné TCP porty: žádné"
                         else "Otevřené TCP porty: " + device.openPorts.joinToString(),
