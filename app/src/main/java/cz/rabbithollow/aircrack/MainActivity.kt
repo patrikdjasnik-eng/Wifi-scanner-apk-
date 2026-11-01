@@ -282,7 +282,7 @@ private fun LanDevicesScreen(context: Context, modifier: Modifier = Modifier) {
     var total by remember { mutableIntStateOf(0) }
     var subnet by remember { mutableStateOf("Zatím nezjištěna") }
     var own by remember { mutableStateOf<Set<String>>(LocalAddressExclusion.currentAddresses(context)) }
-    var status by remember { mutableStateOf("Skenuje se pouze aktivní lokální IPv4 podsíť. Vlastní IP telefonu je vynechána.") }
+    var status by remember { mutableStateOf("Skenuje se pouze aktivní lokální IPv4 podsíť. Vlastní IP telefonu je vynechána.") }\n    var lastReport by remember { mutableStateOf("Zatím nebyl vytvořen žádný report.") }
 
     LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
@@ -311,10 +311,12 @@ private fun LanDevicesScreen(context: Context, modifier: Modifier = Modifier) {
                                     devices = result.devices
                                     own = result.ownAddresses
                                     subnet = result.subnet
+                                    val report = MarkdownVault.saveScan(context, result)
+                                    lastReport = report.relativePath
                                     status = if (devices.isEmpty()) {
-                                        "Žádné zařízení neodpovědělo. To neznamená, že v síti žádná nejsou – firewall nebo úsporný režim mohou odpovědi blokovat."
+                                        "Sken dokončen. Žádné zařízení neodpovědělo; report byl uložen do Markdown Vaultu."
                                     } else {
-                                        "Dokončeno. Odpovědělo ${devices.size} zařízení z ${result.checkedHosts} testovaných adres."
+                                        "Dokončeno. Odpovědělo ${devices.size} zařízení z ${result.checkedHosts} testovaných adres. Report byl uložen."
                                     }
                                 } catch (e: Exception) {
                                     status = e.message ?: "Sken se nepodařilo dokončit."
@@ -329,6 +331,10 @@ private fun LanDevicesScreen(context: Context, modifier: Modifier = Modifier) {
                         Text("$progress / $total adres", style = MaterialTheme.typography.labelSmall)
                     } else if (scanning) LinearProgressIndicator(Modifier.fillMaxWidth())
                     Text(status, style = MaterialTheme.typography.bodySmall)
+                    HorizontalDivider()
+                    Text("Ethical World Markdown Vault", fontWeight = FontWeight.Bold)
+                    Text("Poslední report: " + lastReport, style = MaterialTheme.typography.bodySmall)
+                    Text("Reporty se ukládají automaticky po každém dokončeném skenu do privátního úložiště aplikace.", style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
@@ -348,6 +354,11 @@ private fun LanDevicesScreen(context: Context, modifier: Modifier = Modifier) {
                         }
                         Text("Dostupné", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                     }
+                    val identity = DeviceClassifier.classify(device.hostname, device.openPorts)
+                    Text(identity.category, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("Výrobce: " + identity.vendor + " • " + identity.confidence + " jistota", style = MaterialTheme.typography.bodySmall)
+                    Text("Identifikace: " + identity.model, style = MaterialTheme.typography.bodySmall)
+                    Text(identity.evidence.joinToString(" "), style = MaterialTheme.typography.labelSmall)
                     Text(device.method, style = MaterialTheme.typography.labelSmall)
                     Text(
                         if (device.openPorts.isEmpty()) "Zjištěné TCP porty: žádné"
