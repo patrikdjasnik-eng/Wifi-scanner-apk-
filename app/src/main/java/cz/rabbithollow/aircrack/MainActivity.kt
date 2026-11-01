@@ -1286,20 +1286,20 @@ private fun PrivacySettingsScreen(modifier: Modifier, enabled: Boolean, onEnable
     LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { ElevatedCard(colors = CardDefaults.elevatedCardColors(containerColor = Color(0xFF14251F))) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("PRIVACY CONTROL", color = Color(0xFF8CF0B5), fontWeight = FontWeight.Bold)
-                Text("Stealth / Privacy Mode", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
-                Text("Minimalizuje lokální digitální stopu aplikace. Nezajišťuje neviditelnost vůči routeru, Bluetooth skenerům ani Androidu.")
+                Text("PRIVACY / LOCAL FOOTPRINT CONTROL", color = Color(0xFF8CF0B5), fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                Text("Stealth Mode", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+                Text("Omezuje automatické ukládání výsledků do lokálních reportů a historie. Nezakrývá síťovou komunikaci ani rádiové vysílání telefonu.")
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) { Text(if (enabled) "PRIVACY MODE ZAPNUT" else "PRIVACY MODE VYPNUT", fontWeight = FontWeight.Bold); Text("Při zapnutí se nové skeny neukládají do Markdown Vaultu.", style = MaterialTheme.typography.bodySmall) }
+                    Column(Modifier.weight(1f)) { Text(if (enabled) "PRIVACY MODE ZAPNUT" else "PRIVACY MODE VYPNUT", fontWeight = FontWeight.Bold); Text("Při zapnutí se nové automatické Wi-Fi, LAN a BLE reporty a změnová historie neukládají.", style = MaterialTheme.typography.bodySmall) }
                     Switch(checked = enabled, onCheckedChange = onEnabledChange)
                 }
             }
         } }
         item { PrivacyFeature("Bez analytiky a reklam", "Aplikace aktuálně neobsahuje reklamní ani analytické SDK.") }
         item { PrivacyFeature("Lokální zpracování", "Výsledky skenování se zpracovávají v zařízení a neposílají se do vzdáleného analytického backendu.") }
-        item { PrivacyFeature("Bez historie při zapnutí", "Nové Wi-Fi, LAN a BLE reporty se neukládají. Již existující reporty se automaticky nemažou.") }
+        item { PrivacyFeature("Bez automatických reportů", "Při aktivním režimu se nové automatické Wi-Fi, LAN a BLE reporty a síťová změnová historie nevytvářejí. Již existující soubory ani ručně uložený inventář se automaticky nemažou.") }
         item { PrivacyFeature("Bez zálohy", "Android zálohování privátních dat aplikace je vypnuté v manifestu.") }
-        item { PrivacyFeature("Hranice ochrany", "Router může vidět síťovou aktivitu a identifikátory zařízení. BLE vysílání může být zachyceno. Android může evidovat systémové události. VPN ani změna MAC nejsou součástí tohoto režimu.") }
+        item { PrivacyFeature("Co Stealth nedokáže", "Router a přístupový bod stále vidí síťový provoz telefonu. Operátor vidí mobilní připojení. BLE vysílání mohou zachytit okolní skenery. Android může evidovat oprávnění a systémové události. Režim nemění IP/MAC adresu, nevypíná rádiové vysílání a není anonymizační VPN.") }
         item { Text("Pro omezení identifikace na Wi-Fi použij systémovou funkci Androidu pro náhodnou MAC adresu konkrétní sítě. Aplikace nebude MAC podvrhovat ani obcházet systémové ochrany.", style = MaterialTheme.typography.bodySmall) }
     }
 }
