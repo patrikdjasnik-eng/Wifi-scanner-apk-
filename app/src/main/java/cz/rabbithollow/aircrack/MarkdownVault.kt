@@ -12,6 +12,62 @@ import java.util.Locale
 object MarkdownVault {
     data class SavedReport(val file: File, val relativePath: String)
 
+    data class WifiReportEntry(
+        val ssid: String,
+        val bssid: String,
+        val frequency: Int,
+        val rssi: Int,
+        val capabilities: String,
+        val channelWidth: String,
+        val ageSeconds: Long
+    )
+
+    fun saveWifiScan(context: Context, networks: List<WifiReportEntry>, confirmedFresh: Boolean): SavedReport {
+        val root = File(context.filesDir, "ethical-world-vault")
+        val scans = File(root, "Skeny")
+        check(scans.exists() || scans.mkdirs()) { "Nepodařilo se vytvořit adresář Markdown Vaultu." }
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.ROOT).format(Date())
+        val readable = SimpleDateFormat("dd.MM.yyyy HH:mm:ss", Locale("cs", "CZ")).format(Date())
+        val file = File(scans, "wifi-okoli-$stamp.md")
+        val body = buildString {
+            appendLine("---")
+            appendLine("typ: wifi-sken")
+            appendLine("datum: \"$readable\"")
+            appendLine("potvrzeny_novy_sken: $confirmedFresh")
+            appendLine("pocet_siti: ${networks.size}")
+            appendLine("---")
+            appendLine()
+            appendLine("# Report okolních Wi-Fi sítí")
+            appendLine()
+            appendLine("- **Datum:** $readable")
+            appendLine("- **Nové výsledky potvrzené Androidem:** ${if (confirmedFresh) "ano" else "ne – může jít o mezipaměť"}")
+            appendLine("- **Počet záznamů:** ${networks.size}")
+            appendLine()
+            networks.forEachIndexed { index, network ->
+                appendLine("## ${index + 1}. ${network.ssid}")
+                appendLine()
+                appendLine("- **BSSID:** ${network.bssid}")
+                appendLine("- **Frekvence:** ${network.frequency} MHz")
+                appendLine("- **RSSI:** ${network.rssi} dBm")
+                appendLine("- **Šířka kanálu:** ${network.channelWidth}")
+                appendLine("- **Zabezpečení hlášené AP:** ${network.capabilities}")
+                appendLine("- **Stáří výsledku:** ${network.ageSeconds} s")
+                appendLine()
+            }
+            appendLine("## Bezpečnostní poznámky")
+            appendLine()
+            appendLine("Tento report pouze zaznamenává veřejně vysílané informace z Wi-Fi beacon/probe odpovědí předané Androidem. Neobsahuje hesla ani pokusy o obcházení zabezpečení. Připojení k síti musí proběhnout se souhlasem provozovatele a přes systémové rozhraní Androidu.")
+        }
+        check(file.writeText(body, Charsets.UTF_8).let { file.exists() && file.length() > 0L }) {
+            "Wi-Fi Markdown report se nepodařilo uložit."
+        }
+        val index = File(root, "INDEX.md")
+        val link = "- [Wi-Fi sken $readable](Skeny/${file.name}) — ${networks.size} sítí"
+        val previous = if (index.exists()) index.readText(Charsets.UTF_8) else "# Ethical World – síťový vault\n\nAutomaticky vytvářené reporty ze skenování.\n\n## Historie skenů\n"
+        index.writeText(previous.trimEnd() + "\n" + link + "\n", Charsets.UTF_8)
+        return SavedReport(file, "ethical-world-vault/Skeny/${file.name}")
+    }
+
     fun saveScan(context: Context, result: LanScanResult): SavedReport {
         val root = File(context.filesDir, "ethical-world-vault")
         val scans = File(root, "Skeny")
