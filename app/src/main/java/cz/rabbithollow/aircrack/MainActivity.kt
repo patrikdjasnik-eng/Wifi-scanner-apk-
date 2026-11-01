@@ -587,6 +587,7 @@ private fun LanDevicesScreen(context: Context, modifier: Modifier = Modifier) {
     var progress by remember { mutableIntStateOf(0) }
     var total by remember { mutableIntStateOf(0) }
     var subnet by remember { mutableStateOf("Zatím nezjištěna") }
+    var gateway by remember { mutableStateOf<String?>(null) }
     var own by remember { mutableStateOf<Set<String>>(LocalAddressExclusion.currentAddresses(context)) }
     var status by remember { mutableStateOf("Skenuje se pouze aktivní lokální IPv4 podsíť. Vlastní IP telefonu je vynechána.") }
     var lastReport by remember { mutableStateOf("Zatím nebyl vytvořen žádný report.") }
@@ -634,6 +635,7 @@ private fun LanDevicesScreen(context: Context, modifier: Modifier = Modifier) {
                                     inventoryRefresh++
                                     own = result.ownAddresses
                                     subnet = result.subnet
+                                    gateway = result.gatewayAddress
                                     val privacyEnabled = context.getSharedPreferences("privacy", Context.MODE_PRIVATE).getBoolean("stealth_mode", true)
                                     val changes = if (privacyEnabled) null else NetworkHistory.observe(context, result.devices)
                                     if (privacyEnabled) {
@@ -678,11 +680,11 @@ private fun LanDevicesScreen(context: Context, modifier: Modifier = Modifier) {
                     Text("Zjištěné služby: ${devices.sumOf { it.openPorts.size }} otevřených TCP portů • ${devices.sumOf { it.serviceTypes.size }} mDNS / UPnP identifikací.", style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         OutlinedButton(enabled = devices.isNotEmpty(), onClick = {
-                            val share = Intent(Intent.ACTION_SEND).setType("application/json").putExtra(Intent.EXTRA_SUBJECT, "RabbitHollow LAN inventář").putExtra(Intent.EXTRA_TEXT, NetworkExport.json(devices, subnet))
+                            val share = Intent(Intent.ACTION_SEND).setType("application/json").putExtra(Intent.EXTRA_SUBJECT, "RabbitHollow LAN inventář").putExtra(Intent.EXTRA_TEXT, NetworkExport.json(context, devices, subnet))
                             context.startActivity(Intent.createChooser(share, "Sdílet JSON inventář"))
                         }, modifier = Modifier.weight(1f)) { Text("Export JSON") }
                         OutlinedButton(enabled = devices.isNotEmpty(), onClick = {
-                            val share = Intent(Intent.ACTION_SEND).setType("text/csv").putExtra(Intent.EXTRA_SUBJECT, "RabbitHollow LAN inventář CSV").putExtra(Intent.EXTRA_TEXT, NetworkExport.csv(devices))
+                            val share = Intent(Intent.ACTION_SEND).setType("text/csv").putExtra(Intent.EXTRA_SUBJECT, "RabbitHollow LAN inventář CSV").putExtra(Intent.EXTRA_TEXT, NetworkExport.csv(context, devices))
                             context.startActivity(Intent.createChooser(share, "Sdílet CSV inventář"))
                         }, modifier = Modifier.weight(1f)) { Text("Export CSV") }
                     }
@@ -706,6 +708,7 @@ private fun LanDevicesScreen(context: Context, modifier: Modifier = Modifier) {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text("Logická topologie segmentu", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                     Text(subnet + "  →  " + devices.size + " pozorovaných hostů", style = MaterialTheme.typography.bodySmall)
+                    Text("Výchozí brána: " + (gateway ?: "Android ji neposkytl"), style = MaterialTheme.typography.bodySmall)
                     grouped.forEach { (category, members) ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("• " + category, style = MaterialTheme.typography.bodySmall)
