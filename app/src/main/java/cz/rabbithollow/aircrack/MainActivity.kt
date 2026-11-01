@@ -453,3 +453,140 @@ private fun LanDevicesScreen(context: Context, modifier: Modifier = Modifier) {
         }
     }
 }
+
+
+@Composable
+private fun ScanActivityIndicator(title: String, detail: String) {
+    val transition = rememberInfiniteTransition(label = "scan-pulse")
+    val pulse by transition.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(850), RepeatMode.Reverse),
+        label = "scan-pulse-alpha"
+    )
+    ElevatedCard(
+        colors = CardDefaults.elevatedCardColors(containerColor = Color(0xFF14251F)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                Box(Modifier.size(9.dp).alpha(pulse), shape = androidx.compose.foundation.shape.CircleShape, contentAlignment = Alignment.Center, ) {
+                    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                        drawCircle(Color(0xFF8CF0B5))
+                    }
+                }
+                Text(title, color = Color(0xFF8CF0B5), fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.labelLarge, letterSpacing = 1.2.sp)
+                Spacer(Modifier.weight(1f))
+                Text("ACTIVE", color = Color(0xFF8CF0B5), style = MaterialTheme.typography.labelSmall)
+            }
+            Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            LinearProgressIndicator(Modifier.fillMaxWidth(), color = Color(0xFF8CF0B5), trackColor = Color(0xFF263A32))
+        }
+    }
+}
+
+@Composable
+private fun BluetoothScreen(context: Context, modifier: Modifier = Modifier) {
+    val scope = rememberCoroutineScope()
+    var records by remember { mutableStateOf<List<BluetoothDeviceRecord>>(emptyList()) }
+    var scanning by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("BLE sken vyhledává zařízení, která právě vysílají reklamní pakety.") }
+    var callback by remember { mutableStateOf<ScanCallback?>(null) }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+        if (grants.values.all { it }) startBluetoothScan(context, scope, { callback = it }, { records = it }, { message = it; scanning = false }, { scanning = it })
+        else message = "Bluetooth oprávnění nebyla udělena."
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            BluetoothDiscovery.stop(context, callback)
+        }
+    }
+
+    LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            ElevatedCard {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Text("Bluetooth Intelligence", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text("Pasivní vyhledávání Bluetooth Low Energy zařízení v dosahu. Bez párování a bez připojování.")
+                    Button(
+                        enabled = !scanning,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            records = emptyList()
+                            if (!BluetoothDiscovery.hasPermissions(context)) {
+                                val permissions = if (Build.VERSION.SDK_INT >= 31) {
+                                    arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
+                                } else {
+                                    arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+                                }
+                                permissionLauncher.launch(permissions)
+                            } else {
+                                startBluetoothScan(context, scope, { callback = it }, { records = it }, { message = it; scanning = false }, { scanning = it })
+                            }
+                        }
+                    ) { Text(if (scanning) "Probíhá BLE sken…" else "⌁  Skenovat Bluetooth okolí") }
+                    if (scanning) ScanActivityIndicator("BLUETOOTH DISCOVERY", "Naslouchám BLE reklamním paketům po omezenou dobu…")
+                    Text(message, style = MaterialTheme.typography.bodySmall)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Zachycené identifikátory", style = MaterialTheme.typography.labelMedium)
+                        Text(records.size.toString(), fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+        items(records, key = { it.address }) { device ->
+            ElevatedCard {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(device.name ?: "Zařízení bez vysílaného názvu", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                    Text(device.address, style = MaterialTheme.typography.bodyMedium)
+                    Text(device.deviceType, color = MaterialTheme.colorScheme.secondary)
+                    Text("Signál: ${device.rssi} dBm", style = MaterialTheme.typography.bodySmall)
+                    Text("Výrobní identifikátory: " + device.manufacturerIds.joinToString().ifBlank { "neohlášeny" }, style = MaterialTheme.typography.bodySmall)
+                    Text("Service UUID: " + device.serviceUuids.joinToString().ifBlank { "neohlášeny" }, style = MaterialTheme.typography.labelSmall)
+                    Text("Název, adresa a vysílané identifikátory jsou pouze indicie; samy o sobě nepotvrzují výrobce ani model.", style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+        item {
+            Text("BLE sken nezachytí všechna Bluetooth zařízení. Klasické Bluetooth bez BLE vysílání, zařízení v úsporném režimu nebo zařízení, která právě neinzerují, se nemusí objevit. Některé telefony používají náhodné BLE adresy.", style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+private fun startBluetoothScan(
+    context: Context,
+    scope: kotlinx.coroutines.CoroutineScope,
+    onCallback: (ScanCallback?) -> Unit,
+    onRecords: (List<BluetoothDeviceRecord>) -> Unit,
+    onMessage: (String) -> Unit,
+    onScanning: (Boolean) -> Unit
+) {
+    val found = linkedMapOf<String, BluetoothDeviceRecord>()
+    onScanning(true)
+    onMessage("Spouštím BLE skener…")
+    val cb = BluetoothDiscovery.start(
+        context,
+        onDevice = { device ->
+            found[device.address] = device
+            onRecords(found.values.sortedByDescending { it.rssi })
+            onMessage("Skenování probíhá. Zachyceno ${found.size} zařízení.")
+        },
+        onError = { error ->
+            onMessage(error)
+            onScanning(false)
+        }
+    )
+    onCallback(cb)
+    if (cb == null) {
+        onScanning(false)
+        return
+    }
+    scope.launch {
+        delay(10000)
+        BluetoothDiscovery.stop(context, cb)
+        onCallback(null)
+        onScanning(false)
+        onMessage("BLE sken dokončen. Zachyceno ${found.size} zařízení.")
+    }
+}
