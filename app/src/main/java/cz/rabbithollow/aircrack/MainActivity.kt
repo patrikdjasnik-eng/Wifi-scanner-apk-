@@ -654,7 +654,11 @@ private fun LanDevicesScreen(context: Context, modifier: Modifier = Modifier) {
                     } else if (scanning) LinearProgressIndicator(Modifier.fillMaxWidth())
                     Text(status, style = MaterialTheme.typography.bodySmall)
                     HorizontalDivider()
-                    Text("Výsledek identifikace", fontWeight = FontWeight.Bold)\n                    Text("Klasifikace vychází pouze z hostname a otevřených portů. Výrobce ani model nelze z těchto indicií spolehlivě potvrdit.", style = MaterialTheme.typography.labelSmall)\n                    val mobileCount = devices.count { DeviceClassifier.classify(it.hostname, it.openPorts).category.contains("mobilní", true) || DeviceClassifier.classify(it.hostname, it.openPorts).category.contains("Android", true) }\n                    Text("Možná mobilní zařízení: $mobileCount • Ostatní / neurčená: ${devices.size - mobileCount}", style = MaterialTheme.typography.bodySmall)\n                    Text("Zjištěné služby: ${devices.sumOf { it.openPorts.size }} otevřených TCP portů napříč nalezenými hosty.", style = MaterialTheme.typography.bodySmall)\n                    Text("Ethical World Markdown Vault", fontWeight = FontWeight.Bold)
+                    Text("Výsledek identifikace", fontWeight = FontWeight.Bold)
+                    Text("Klasifikace vychází pouze z hostname a otevřených portů. Výrobce ani model nelze z těchto indicií spolehlivě potvrdit.", style = MaterialTheme.typography.labelSmall)\n                    val mobileCount = devices.count { DeviceClassifier.classify(it.hostname, it.openPorts).category.contains("mobilní", true) || DeviceClassifier.classify(it.hostname, it.openPorts).category.contains("Android", true) }
+                    Text("Možná mobilní zařízení: $mobileCount • Ostatní / neurčená: ${devices.size - mobileCount}", style = MaterialTheme.typography.bodySmall)
+                    Text("Zjištěné služby: ${devices.sumOf { it.openPorts.size }} otevřených TCP portů napříč nalezenými hosty.", style = MaterialTheme.typography.bodySmall)
+                    Text("Ethical World Markdown Vault", fontWeight = FontWeight.Bold)
                     Text("Poslední report: " + lastReport, style = MaterialTheme.typography.bodySmall)
                     Text("Reporty se ukládají automaticky po každém dokončeném skenu do privátního úložiště aplikace.", style = MaterialTheme.typography.labelSmall)
                 }
