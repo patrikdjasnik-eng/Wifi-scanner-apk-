@@ -131,7 +131,7 @@ private fun WifiAnalyzerScreen(context: Context) {
     }
 
     val permissionRequest = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
-        val ok = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true &&
+        val ok = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true
         if (ok) beginScan()
         else message = "Bez oprávnění polohy Android seznam okolních Wi-Fi sítí neposkytne."
     }
