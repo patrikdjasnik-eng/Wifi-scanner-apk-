@@ -173,6 +173,7 @@ object LanDiscovery {
             async(Dispatchers.IO) {
                 portSemaphore.withPermit {
                     try {
+                        val started = System.nanoTime()
                         Socket().use { socket ->
                             socket.connect(InetSocketAddress(address, port), CONNECT_TIMEOUT_MS)
                         }
