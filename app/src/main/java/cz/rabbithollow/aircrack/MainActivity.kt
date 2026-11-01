@@ -330,7 +330,9 @@ private fun Guide(modifier: Modifier) {
         item { GuideSection("5. Zabezpečení", "Aplikace čte bezpečnostní schopnosti oznámené přístupovým bodem. WPA3 je preferované, WPA2 běžné, WEP zastaralé a otevřená síť nemá Wi-Fi šifrování. Aplikace neověřuje sílu hesla ani zranitelnost routeru.") }
         item { GuideSection("6. Proč některé sítě chybí", "Android omezuje četnost skenů kvůli baterii a soukromí. Výsledky mohou být starší, skryté SSID se zobrazí bez názvu a dostupná pásma závisí na telefonu a regionálních pravidlech. Zkus sken zopakovat později.") }
         item { GuideSection("7. Oprávnění a soukromí", "Android vyžaduje pro seznam okolních Wi-Fi sítí oprávnění polohy; novější verze mohou požadovat také zařízení v okolí. Aplikace tato oprávnění používá pro sken a výsledky neposílá na server.") }
-        item { GuideSection("8. Bezpečné použití", "Používej diagnostiku jen ve vlastní síti nebo s výslovným souhlasem jejího provozovatele. Tato verze je Wi-Fi analyzátor, nikoli nástroj k prolomení hesel, odpojování klientů nebo zachytávání cizí komunikace.") }
+        item { GuideSection("8. Bluetooth Low Energy", "Karta Bluetooth vyhledává BLE reklamní pakety v okolí. Zobrazí název, adresu, RSSI, service UUID a výrobní identifikátory, pokud je zařízení vysílá. Neprovádí párování ani připojení. Klasická Bluetooth zařízení bez BLE vysílání nemusí být viditelná.") }
+        item { GuideSection("9. Indikátory činnosti", "Během Wi-Fi, LAN a Bluetooth skenování aplikace zobrazuje vlastní pulzující stavový panel a průběh činnosti. Android však může skenování omezit nebo odmítnout; stav aplikace proto vždy doplňuje textové vysvětlení.") }
+        item { GuideSection("10. Bezpečné použití", "Používej diagnostiku jen ve vlastní síti nebo s výslovným souhlasem jejího provozovatele. Aplikace neprolamuje hesla, neodpojuje cizí klienty a nepáruje neznámá Bluetooth zařízení.") }
         item { Text("Network Security Toolkit • Česká dokumentace • Verze 0.3.0", style = MaterialTheme.typography.labelSmall) }
     }
 }
@@ -584,7 +586,11 @@ private fun startBluetoothScan(
         delay(10000)
         BluetoothDiscovery.stop(context, cb)
         onCallback(null)
+        val saved = runCatching { MarkdownVault.saveBluetoothScan(context, found.values.toList()) }
         onScanning(false)
-        onMessage("BLE sken dokončen. Zachyceno ${found.size} zařízení.")
+        onMessage(
+            if (saved.isSuccess) "BLE sken dokončen. Zachyceno ${found.size} zařízení. Report uložen do Ethical World Vaultu."
+            else "BLE sken dokončen, ale report se nepodařilo uložit: ${saved.exceptionOrNull()?.message}"
+        )
     }
 }
