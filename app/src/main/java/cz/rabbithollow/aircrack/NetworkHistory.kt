@@ -33,6 +33,19 @@ object NetworkHistory {
             if (address.isNotBlank()) records[address] = item
         }
 
+        // Prázdný výsledek není dostatečný důkaz, že všichni dříve známí hosté zmizeli.
+        // Může jít o omezení Androidu, firewall nebo dočasnou nedostupnost odpovědí.
+        if (devices.isEmpty()) {
+            return NetworkChangeSummary(
+                firstSeen = emptyList(),
+                returned = emptyList(),
+                currentlyMissing = records.values
+                    .filter { it.optBoolean("missing", false) }
+                    .map { it.optString("address") },
+                totalTracked = records.size
+            )
+        }
+
         val seenBefore = records.keys.toSet()
         val firstSeen = mutableListOf<String>()
         val returned = mutableListOf<String>()
