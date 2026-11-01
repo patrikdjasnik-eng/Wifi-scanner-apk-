@@ -76,6 +76,7 @@ private fun WifiAnalyzerScreen(context: Context) {
     var lastScan by remember { mutableStateOf("Zatím neproběhlo") }
     var selectedTab by remember { mutableIntStateOf(0) }
     var search by remember { mutableStateOf("") }
+    var ownAddresses by remember { mutableStateOf(LocalAddressExclusion.currentAddresses(context)) }
 
     fun permitted(): Boolean {
         val location = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -158,6 +159,22 @@ private fun WifiAnalyzerScreen(context: Context) {
         if (selectedTab == 0) {
             LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp)) {
+                item {
+                    ElevatedCard {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text("Vlastní adresy zařízení", fontWeight = FontWeight.Bold)
+                                TextButton(onClick = { ownAddresses = LocalAddressExclusion.currentAddresses(context) }) { Text("Obnovit") }
+                            }
+                            if (ownAddresses.isEmpty()) {
+                                Text("Aktivní síťové rozhraní neposkytlo lokální IP adresu.")
+                            } else {
+                                ownAddresses.sorted().forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                                Text("Tyto adresy budou automaticky vyloučeny z budoucího LAN skenování.", style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
                 item {
                     ElevatedCard {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
