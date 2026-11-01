@@ -93,8 +93,12 @@ object LanDiscovery {
     private fun probe(address: String): DiscoveredDevice? {
         val target = try { InetAddress.getByName(address) } catch (_: Exception) { return null }
         val reachable = runCatching { target.isReachable(450) }.getOrDefault(false)
-        val ports = listOf(22, 53, 80, 139, 443, 445, 554, 3389, 8080)
-            .filter { port ->
+        // Porty odpovídají kategoriím, které vyhodnocuje DeviceClassifier.
+        // Jde pouze o TCP connect test; neodesílají se aplikační payloady.
+        val ports = listOf(
+            22, 53, 80, 139, 443, 445, 515, 554, 631, 1883, 2049,
+            3389, 8008, 8009, 8080, 8554, 8883, 9100, 5683, 8060
+        ).filter { port ->
                 runCatching {
                     Socket().use { socket ->
                         socket.connect(InetSocketAddress(address, port), 250)
