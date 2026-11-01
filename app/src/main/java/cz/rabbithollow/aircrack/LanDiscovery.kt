@@ -21,7 +21,10 @@ data class DiscoveredDevice(
     val method: String,
     val openPorts: List<Int>,
     val serviceHints: List<String> = emptyList(),
-    val latencyMs: Long? = null
+    val latencyMs: Long? = null,
+    val serviceTypes: List<String> = emptyList(),
+    val discoverySources: List<String> = emptyList(),
+    val advertisedName: String? = null
 )
 
 data class LanScanResult(
@@ -112,7 +115,42 @@ object LanDiscovery {
                     }
                 }.awaitAll().filterNotNull()
             }
-            LanScanResult(subnet, own, found.sortedBy { it.address }, candidates.size)
+            // Druhá vrstva: lokální DNS-SD/mDNS a SSDP/UPnP. Výsledky se slučují
+            // podle IPv4 adresy; samotná služba může odhalit hosta, který neodpovídá na ping.
+            val observations = runCatching { NetworkServiceDiscovery.scan(context) }.getOrDefault(emptyList())
+            val merged = found.associateBy { it.address }.toMutableMap()
+            observations
+                .filter { it.address in candidates || it.address in own }
+                .forEach { observation ->
+                    val previous = merged[observation.address]
+                    val sourceHint = "${observation.source}: ${observation.serviceType}"
+                    val hints = (previous?.serviceHints.orEmpty() + listOfNotNull(sourceHint, observation.detail))
+                        .distinct()
+                    val sources = (previous?.discoverySources.orEmpty() + observation.source).distinct()
+                    val types = (previous?.serviceTypes.orEmpty() + observation.serviceType).distinct()
+                    merged[observation.address] = if (previous == null) {
+                        DiscoveredDevice(
+                            address = observation.address,
+                            hostname = observation.advertisedName,
+                            method = observation.source,
+                            openPorts = emptyList(),
+                            serviceHints = hints,
+                            serviceTypes = types,
+                            discoverySources = sources,
+                            advertisedName = observation.advertisedName
+                        )
+                    } else {
+                        previous.copy(
+                            hostname = previous.hostname ?: observation.advertisedName,
+                            method = (previous.method.split(" + ") + observation.source).distinct().joinToString(" + "),
+                            serviceHints = hints,
+                            serviceTypes = types,
+                            discoverySources = sources,
+                            advertisedName = previous.advertisedName ?: observation.advertisedName
+                        )
+                    }
+                }
+            LanScanResult(subnet, own, merged.values.sortedBy { it.address }, candidates.size)
         }
 
     private suspend fun probe(address: String, portSemaphore: Semaphore): DiscoveredDevice? = coroutineScope {
