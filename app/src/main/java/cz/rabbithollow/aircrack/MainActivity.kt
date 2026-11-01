@@ -314,9 +314,7 @@ private fun WifiAnalyzerScreen(context: Context) {
                                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Text("Je potřeba zapnout polohové služby", color = Color(0xFFFFC58A), fontWeight = FontWeight.Bold)
                                         Text("Android bez nich neposkytne seznam okolních Wi-Fi sítí. Aplikace polohu nepoužívá k určování tvé pozice.", style = MaterialTheme.typography.bodySmall)
-                                        OutlinedButton(onClick = {
-                                            runCatching { context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                                        }) { Text("Otevřít nastavení polohy") }
+                                        Text("Zapni polohové služby v systémovém panelu Androidu a vrať se sem. Aplikace tě nepřesměruje do jiné obrazovky.", style = MaterialTheme.typography.labelSmall)
                                     }
                                 }
                             }
@@ -696,6 +694,7 @@ private fun LanDevicesScreen(context: Context, modifier: Modifier = Modifier) {
     var own by remember { mutableStateOf<Set<String>>(LocalAddressExclusion.currentAddresses(context)) }
     var status by remember { mutableStateOf("Skenuje se pouze aktivní lokální IPv4 podsíť. Vlastní IP telefonu je vynechána.") }
     var lastReport by remember { mutableStateOf("Zatím nebyl vytvořen žádný report.") }
+    var exportStatus by remember { mutableStateOf("Exporty zůstávají v interním úložišti aplikace.") }
     var profile by remember { mutableStateOf(LanScanProfile.QUICK) }
     var filter by remember { mutableStateOf("") }
     var favoritesOnly by remember { mutableStateOf(false) }
@@ -785,14 +784,23 @@ private fun LanDevicesScreen(context: Context, modifier: Modifier = Modifier) {
                     Text("Zjištěné služby: ${devices.sumOf { it.openPorts.size }} otevřených TCP portů • ${devices.sumOf { it.serviceTypes.size }} mDNS / UPnP identifikací.", style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         OutlinedButton(enabled = devices.isNotEmpty(), onClick = {
-                            val share = Intent(Intent.ACTION_SEND).setType("application/json").putExtra(Intent.EXTRA_SUBJECT, "RabbitHollow LAN inventář").putExtra(Intent.EXTRA_TEXT, NetworkExport.json(context, devices, subnet))
-                            context.startActivity(Intent.createChooser(share, "Sdílet JSON inventář"))
-                        }, modifier = Modifier.weight(1f)) { Text("Export JSON") }
+                            exportStatus = runCatching {
+                                val folder = java.io.File(context.filesDir, "exports").apply { mkdirs() }
+                                val file = java.io.File(folder, "lan-inventory-${System.currentTimeMillis()}.json")
+                                file.writeText(NetworkExport.json(context, devices, subnet), Charsets.UTF_8)
+                                "JSON uložen interně: " + file.name
+                            }.getOrElse { "JSON export selhal: ${it.message}" }
+                        }, modifier = Modifier.weight(1f)) { Text("Uložit JSON") }
                         OutlinedButton(enabled = devices.isNotEmpty(), onClick = {
-                            val share = Intent(Intent.ACTION_SEND).setType("text/csv").putExtra(Intent.EXTRA_SUBJECT, "RabbitHollow LAN inventář CSV").putExtra(Intent.EXTRA_TEXT, NetworkExport.csv(context, devices))
-                            context.startActivity(Intent.createChooser(share, "Sdílet CSV inventář"))
-                        }, modifier = Modifier.weight(1f)) { Text("Export CSV") }
+                            exportStatus = runCatching {
+                                val folder = java.io.File(context.filesDir, "exports").apply { mkdirs() }
+                                val file = java.io.File(folder, "lan-inventory-${System.currentTimeMillis()}.csv")
+                                file.writeText(NetworkExport.csv(context, devices), Charsets.UTF_8)
+                                "CSV uloženo interně: " + file.name
+                            }.getOrElse { "CSV export selhal: ${it.message}" }
+                        }, modifier = Modifier.weight(1f)) { Text("Uložit CSV") }
                     }
+                    Text(exportStatus, style = MaterialTheme.typography.labelSmall)
                     Text("Ethical World Markdown Vault", fontWeight = FontWeight.Bold)
                     Text("Poslední report: " + lastReport, style = MaterialTheme.typography.bodySmall)
                     Text("Reporty se ukládají automaticky po každém dokončeném skenu do privátního úložiště aplikace.", style = MaterialTheme.typography.labelSmall)
