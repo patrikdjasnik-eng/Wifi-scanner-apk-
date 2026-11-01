@@ -135,9 +135,10 @@ object NetworkServiceDiscovery {
             override fun onServiceLost(serviceInfo: NsdServiceInfo) = Unit
             override fun onDiscoveryStopped(serviceType: String) = Unit
             override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) { stopped.set(true) }
-            override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {
+            override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int): Unit {
                 stopped.set(true)
                 runCatching { manager.stopServiceDiscovery(this) }
+                Unit
             }
         }
 
