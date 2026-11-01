@@ -600,7 +600,8 @@ private fun WifiCard(n: WifiNetwork, context: Context) {
     ElevatedCard(onClick = { detailsOpen = true }) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { Text(n.ssid, fontWeight = FontWeight.SemiBold); Text(n.bssid, style = MaterialTheme.typography.labelSmall) }
+                Column(Modifier.weight(1f)) { Text(alias.ifBlank { n.ssid }, fontWeight = FontWeight.SemiBold); if (alias.isNotBlank()) Text(n.ssid, style = MaterialTheme.typography.labelSmall); Text(n.bssid, style = MaterialTheme.typography.labelSmall) }
+                if (favorite) Text("★", color = Color(0xFFFFC857), fontSize = 18.sp)
                 Text(n.rssi.toString() + " dBm", fontWeight = FontWeight.Bold)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -629,6 +630,11 @@ private fun WifiCard(n: WifiNetwork, context: Context) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("BSSID: " + n.bssid)
                 Text("Zabezpečení: " + security(n.capabilities))
+                when {
+                    n.capabilities.contains("WEP", true) -> Text("RIZIKO: WEP je zastaralé a neposkytuje moderní ochranu. Doporučení: WPA2-AES nebo WPA3.", color = Color(0xFFFF7777))
+                    !n.capabilities.contains("WPA", true) && n.capabilities.contains("ESS", true) -> Text("RIZIKO: přístupový bod neoznamuje WPA zabezpečení. Přenos přes Wi-Fi může být nešifrovaný.", color = Color(0xFFFF7777))
+                    n.capabilities.contains("WPA2", true) && !n.capabilities.contains("WPA3", true) -> Text("Poznámka: WPA2 je běžné zabezpečení. Pokud zařízení podporují WPA3, zvaž jeho zapnutí.", color = Color(0xFFFFC477))
+                }
                 Text("Pásmo: " + n.band + " • kanál " + frequencyChannel(n.frequency))
                 Text("Frekvence: " + n.frequency + " MHz • šířka " + n.channelWidth)
                 Text("Signál: " + n.rssi + " dBm • " + n.signalLabel)
