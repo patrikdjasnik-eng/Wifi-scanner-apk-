@@ -68,7 +68,7 @@ object NetworkInventory {
 }
 
 object NetworkExport {
-    fun json(devices: List<DiscoveredDevice>, subnet: String): String {
+    fun json(context: Context, devices: List<DiscoveredDevice>, subnet: String): String {
         val root = JSONObject()
             .put("schema", "rabbithollow-network-inventory/v1")
             .put("exportedAt", SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.ROOT).format(Date()))
@@ -88,21 +88,28 @@ object NetworkExport {
                 .put("discoverySources", JSONArray(device.discoverySources))
                 .put("connectLatencyMs", device.connectLatencyMs ?: JSONObject.NULL)
                 .put("probeDurationMs", device.latencyMs ?: JSONObject.NULL)
-                .put("tcpRejected", device.tcpRejected))
+                .put("tcpRejected", device.tcpRejected)
+                .put("inventory", JSONObject()
+                    .put("alias", NetworkInventory.get(context, device.address).alias)
+                    .put("favorite", NetworkInventory.get(context, device.address).favorite)
+                    .put("notes", NetworkInventory.get(context, device.address).notes)))
         }
         root.put("devices", array)
         return root.toString(2)
     }
 
-    fun csv(devices: List<DiscoveredDevice>): String = buildString {
-        appendLine("ip,hostname,reverse_dns,netbios_name,advertised_name,category,open_tcp_ports,service_types,sources,connect_latency_ms,probe_duration_ms,tcp_rejected")
+    fun csv(context: Context, devices: List<DiscoveredDevice>): String = buildString {
+        appendLine("ip,hostname,reverse_dns,netbios_name,advertised_name,category,open_tcp_ports,service_types,sources,connect_latency_ms,probe_duration_ms,tcp_rejected,alias,favorite,notes")
         devices.forEach { d ->
             val category = DeviceClassifier.classify(d.hostname ?: d.reverseHostname ?: d.advertisedName, d.openPorts, d.serviceTypes).category
             val values = listOf(
                 d.address, d.hostname.orEmpty(), d.reverseHostname.orEmpty(), d.netbiosName.orEmpty(),
                 d.advertisedName.orEmpty(), category, d.openPorts.joinToString(";"),
                 d.serviceTypes.joinToString(";"), d.discoverySources.joinToString(";"),
-                d.connectLatencyMs?.toString().orEmpty(), d.latencyMs?.toString().orEmpty(), d.tcpRejected.toString()
+                d.connectLatencyMs?.toString().orEmpty(), d.latencyMs?.toString().orEmpty(), d.tcpRejected.toString(),
+                NetworkInventory.get(context, d.address).alias,
+                NetworkInventory.get(context, d.address).favorite.toString(),
+                NetworkInventory.get(context, d.address).notes
             )
             appendLine(values.joinToString(",") { "\"${it.replace("\"", "\"\"")}\"" })
         }
